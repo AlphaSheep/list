@@ -1,0 +1,636 @@
+import './style.css';
+import { suggestEmoji as automaticEmoji } from './emoji.ts';
+import {
+  clearCompleted, createStore, defaultEmoji, deleteStore, getSuggestions, moveItem,
+  parseItemEntries, rememberEmoji, selectedStore, undoClear, type Item, type Store,
+} from './domain.ts';
+import { icon, type Icon } from './icons.ts';
+import { enableReordering } from './reorder.ts';
+import { loadList, loadScrollPositions, saveList, saveScrollPositions } from './storage.ts';
+
+function get<T extends HTMLElement>(id: string): T {
+  return document.getElementById(id) as T;
+}
+
+function element<K extends keyof HTMLElementTagNameMap>(
+  tag: K, className = '', content = '',
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = content;
+  return node;
+}
+
+function button(className: string, label: string, glyph?: Icon): HTMLButtonElement {
+  const node = element('button', className, glyph ? '' : label);
+  node.type = 'button';
+  if (glyph) {
+    node.setAttribute('aria-label', label);
+    node.innerHTML = icon(glyph);
+  }
+  return node;
+}
+
+for (const node of document.querySelectorAll<HTMLElement>('[data-icon]')) {
+  node.innerHTML = icon(node.dataset.icon as Icon);
+}
+
+const shopping = get('shopping');
+const content = get('shopping-content');
+const appBar = document.querySelector<HTMLElement>('.app-bar')!;
+const storeTrigger = get<HTMLButtonElement>('store-trigger');
+const entry = get<HTMLTextAreaElement>('item-entry');
+const form = get<HTMLFormElement>('entry-form');
+const addButton = form.querySelector<HTMLButtonElement>('.submit-item')!;
+const buyAgainButton = get<HTMLButtonElement>('buy-again');
+const detailsButton = get<HTMLButtonElement>('item-details');
+const suggestionPanel = get('suggestions');
+const composer = get('composer');
+const progress = get('progress');
+const sheet = get<HTMLDialogElement>('sheet');
+const sheetContent = get('sheet-content');
+const saveEdit = sheet.querySelector<HTMLButtonElement>('.save-edit')!;
+const closeSheet = sheet.querySelector<HTMLButtonElement>('.close-sheet')!;
+const undoButton = get<HTMLButtonElement>('undo-clear');
+const announcement = get('announcement');
+const list = loadList(localStorage);
+const scrollPositions = loadScrollPositions(localStorage);
+
+type RecentAction = { message: string; undo: () => void; focusId: string };
+let recentAction: RecentAction | undefined;
+let buyAgainOpen = false;
+let matchSuggestions = false;
+const cancelDrags: (() => void)[] = [];
+let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+
+function applyShopColor(node: HTMLElement, shop: Store) {
+  // Golden-angle spacing keeps consecutive shops visually distinct.
+  const hue = (270 + shop.colorIndex * 137.508) % 360;
+  node.style.setProperty('--shop-hue', String(hue));
+}
+
+function store() {
+  return selectedStore(list);
+}
+
+function commit(action?: RecentAction) {
+  recentAction = action;
+  get('storage-error').hidden = saveList(localStorage, list);
+  renderList();
+  renderComposer();
+}
+
+function flushScroll() {
+  clearTimeout(scrollTimer);
+  scrollPositions[store().id] = shopping.scrollTop;
+  saveScrollPositions(localStorage, scrollPositions);
+}
+
+shopping.addEventListener('scroll', () => {
+  if (document.visibilityState === 'hidden') return;
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(flushScroll, 120);
+}, { passive: true });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushScroll();
+  else shopping.scrollTop = scrollPositions[store().id] ?? 0;
+});
+window.addEventListener('pagehide', flushScroll);
+
+function changeStore(change: () => void) {
+  flushScroll();
+  entry.value = '';
+  buyAgainOpen = false;
+  matchSuggestions = false;
+  shopping.scrollTop = 0;
+  change();
+  commit();
+  shopping.scrollTop = scrollPositions[store().id] ?? 0;
+}
+
+function announce(message: string) {
+  announcement.textContent = message;
+}
+
+function row(item: Item, index: number, length: number): HTMLLIElement {
+  const li = element('li', 'item-row');
+  li.dataset.itemId = item.id;
+  const toggle = button('item-toggle', '');
+  toggle.setAttribute('role', 'checkbox');
+  toggle.setAttribute('aria-checked', String(item.checked));
+  toggle.setAttribute('aria-label', item.name);
+  toggle.dataset.focusKey = `check-${item.id}`;
+  toggle.addEventListener('click', () => {
+    item.checked = !item.checked;
+    const message = item.checked ? `Ticked off ${item.name}` : `Still need ${item.name}`;
+    // Keep keyboard shoppers at the next item in the same section.
+    const neighbor = li.nextElementSibling ?? li.previousElementSibling;
+    const next = neighbor?.querySelector<HTMLElement>('.item-toggle')?.dataset.focusKey;
+    const keyboard = toggle.matches(':focus-visible');
+    commit({ message, undo: () => { item.checked = !item.checked; }, focusId: item.id });
+    if (keyboard && next) content.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(next)}"]`)?.focus();
+    announce(message);
+  });
+
+  const check = element('span', 'checkmark');
+  check.innerHTML = icon('check');
+  const emoji = element('span', 'item-emoji', item.emoji);
+  emoji.setAttribute('aria-hidden', 'true');
+  const text = element('span', 'item-text');
+  text.append(element('span', 'item-name', item.name));
+  if (item.note) {
+    const note = element('span', 'item-note', item.note);
+    note.id = `note-${item.id}`;
+    toggle.setAttribute('aria-describedby', note.id);
+    text.append(note);
+  }
+  toggle.append(check, emoji, text);
+  li.append(toggle);
+
+  const edit = button('icon-button row-action', `Edit ${item.name}`, 'edit');
+  edit.dataset.focusKey = `edit-${item.id}`;
+  edit.addEventListener('click', () => openItemEditor(item));
+  li.append(edit);
+
+  if (length > 1) {
+    const grip = button('icon-button drag-handle', `Reorder ${item.name}`, 'grip');
+    grip.title = 'Drag to reorder';
+    grip.dataset.focusKey = `grip-${item.id}`;
+    grip.setAttribute('aria-describedby', 'drag-help');
+    grip.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      reorder(item.id, index + (event.key === 'ArrowUp' ? -1 : 1));
+      document.activeElement?.scrollIntoView({ block: 'nearest' });
+    });
+    li.append(grip);
+  }
+  return li;
+}
+
+function reorder(id: string, position: number) {
+  if (!moveItem(store(), id, position)) return;
+  commit();
+  const moved = store().items.find(item => item.id === id);
+  announce(`${moved?.name} moved to position ${position + 1}`);
+}
+
+function section(items: Item[], complete: boolean): HTMLElement {
+  const id = complete ? 'completed' : 'to-get';
+  const result = element('section', `list-section ${id}`);
+  result.setAttribute('aria-labelledby', `${id}-title`);
+
+  const header = element('div', complete ? 'section-header' : 'sr-only');
+  const heading = element('h2', '', complete ? 'Completed' : 'To get');
+  heading.id = `${id}-title`;
+  header.append(heading);
+  if (complete) {
+    header.append(element('span', 'count', String(items.length)));
+    const clear = button('quiet clear', 'Clear');
+    clear.setAttribute('aria-label', 'Clear completed items');
+    clear.addEventListener('click', () => {
+      const wasFocused = document.activeElement === clear;
+      const count = clearCompleted(store(), Date.now());
+      commit();
+      if (wasFocused) undoButton.focus({ preventScroll: true });
+      announce(`${count} completed ${count === 1 ? 'item' : 'items'} cleared`);
+    });
+    header.append(clear);
+  }
+
+  const rows = element('ul', 'item-list');
+  for (const [index, item] of items.entries()) rows.append(row(item, index, items.length));
+  result.append(header, rows);
+  if (items.length > 1) cancelDrags.push(enableReordering(rows, shopping, reorder));
+  return result;
+}
+
+function renderList() {
+  for (const cancelDrag of cancelDrags.splice(0)) cancelDrag();
+  const current = store();
+  const before = shopping.scrollTop;
+  const focused = (document.activeElement as HTMLElement | null)?.dataset.focusKey;
+  const remaining = current.items.filter(item => !item.checked);
+  const completed = current.items.filter(item => item.checked);
+
+  applyShopColor(appBar, current);
+  get('store-name').textContent = current.name;
+  progress.hidden = current.items.length === 0;
+  progress.textContent = remaining.length
+    ? `${remaining.length} ${remaining.length === 1 ? 'item' : 'items'} left`
+    : 'All ticked off';
+
+  const sections = [];
+  if (remaining.length) sections.push(section(remaining, false));
+  if (completed.length) sections.push(section(completed, true));
+  if (!sections.length) {
+    const empty = element('div', 'empty');
+    const mark = element('span', 'empty-mark');
+    mark.innerHTML = icon('basket');
+    empty.append(mark, element('h2', '', 'Your list is empty'),
+      element('p', '', 'Type an item below or paste a list, one item per line.'));
+    sections.push(empty);
+  }
+  content.replaceChildren(...sections);
+
+  const undoCount = current.undo?.removed.length ?? 0;
+  get('undo-bar').hidden = undoCount === 0 && !recentAction;
+  get('undo-message').textContent = recentAction?.message ?? `${undoCount} ${undoCount === 1 ? 'item' : 'items'} cleared`;
+  shopping.scrollTop = before;
+  if (focused) {
+    const target = content.querySelector<HTMLButtonElement>(`[data-focus-key="${CSS.escape(focused)}"]`);
+    target?.focus({ preventScroll: true });
+  }
+}
+
+undoButton.addEventListener('click', () => {
+  const action = recentAction;
+  if (action) {
+    action.undo();
+    commit();
+    content.querySelector<HTMLElement>(`[data-focus-key="check-${CSS.escape(action.focusId)}"]`)?.focus({ preventScroll: true });
+    announce('Action undone');
+  } else {
+    const count = undoClear(store());
+    commit();
+    content.querySelector<HTMLElement>('.clear')?.focus({ preventScroll: true });
+    announce(`${count} ${count === 1 ? 'item restored' : 'items restored'}`);
+  }
+});
+get('dismiss-undo').addEventListener('click', () => {
+  if (!recentAction) store().undo = null;
+  commit();
+  storeTrigger.focus({ preventScroll: true });
+});
+
+function openSheet(title: string) {
+  get('sheet-title').textContent = title;
+  saveEdit.removeAttribute('form');
+  sheetContent.replaceChildren();
+  sheet.scrollTop = 0;
+  if (sheet.open) closeSheet.focus({ preventScroll: true });
+  else sheet.showModal();
+}
+
+closeSheet.addEventListener('click', () => sheet.close());
+sheet.addEventListener('click', event => {
+  if (event.target === sheet) sheet.close();
+});
+
+function syncViewport() {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+  const height = viewport.scale === 1 ? `${viewport.height}px` : '100dvh';
+  document.documentElement.style.setProperty('--visible-height', height);
+  sheet.style.setProperty('--keyboard-inset', `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
+}
+window.visualViewport?.addEventListener('resize', syncViewport);
+window.visualViewport?.addEventListener('scroll', syncViewport);
+syncViewport();
+
+function labeledField(label: string, input: HTMLInputElement | HTMLTextAreaElement) {
+  const field = element('label', 'field');
+  field.append(element('span', 'field-label', label), input);
+  return field;
+}
+
+function itemFields() {
+  const emoji = element('input');
+  emoji.placeholder = 'Optional';
+  const note = element('textarea');
+  note.placeholder = 'e.g. 500 g or only if on special';
+  note.rows = 2;
+  const reset = button('quiet', 'Use automatic emoji');
+  const emojiField = labeledField('Emoji', emoji);
+  const noteField = labeledField('Quantity or note', note);
+  const group = element('div', 'item-fields');
+  group.append(noteField, emojiField, reset);
+  return { group, emoji, note, reset };
+}
+
+function createId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function addItem(name: string, note = '', emoji = defaultEmoji(list, name)) {
+  store().items.push({ id: createId(), name, emoji, note, checked: false });
+}
+
+function renderComposer() {
+  const entries = parseItemEntries(entry.value);
+  addButton.hidden = entries.length === 0;
+  addButton.textContent = entries.length > 1 ? `Add ${entries.length}` : 'Add';
+  const single = entries.length === 1;
+  buyAgainButton.hidden = entries.length > 0 || getSuggestions(list, '', 1).length === 0;
+  detailsButton.hidden = !single;
+  const matching = single && matchSuggestions;
+  const matches = buyAgainOpen || matching ? getSuggestions(list, matching ? entries[0].name : '') : [];
+  if (!matches.length) buyAgainOpen = false;
+  buyAgainButton.setAttribute('aria-expanded', String(buyAgainOpen));
+  suggestionPanel.hidden = matches.length === 0;
+  get('suggestion-title').textContent = matching ? 'Matching purchases' : 'Buy again';
+
+  const choices = get('suggestion-grid');
+  choices.replaceChildren();
+  for (const match of matches) {
+    const choice = button('suggestion', '');
+    const emoji = element('span', 'suggestion-emoji', match.emoji);
+    emoji.setAttribute('aria-hidden', 'true');
+    const glyph = element('span', 'suggestion-add');
+    glyph.innerHTML = icon('plus');
+    choice.append(emoji, element('span', 'suggestion-name', match.name), glyph);
+    choice.addEventListener('pointerdown', event => {
+      if (matching && document.activeElement === entry) event.preventDefault();
+    });
+    choice.addEventListener('click', () => {
+      const focused = document.activeElement === choice;
+      const index = Array.from(choices.children).indexOf(choice);
+      addItem(match.name, matching ? entries[0].note : '', match.emoji);
+      finishEntry(`Added ${match.name}`);
+      if (matching) entry.focus({ preventScroll: true });
+      else if (focused) {
+        const next = choices.children[Math.min(index, choices.children.length - 1)] as HTMLElement | undefined;
+        const added = content.querySelector<HTMLElement>('.to-get .item-row:last-child .item-toggle');
+        (next ?? added)?.focus({ preventScroll: true });
+      }
+    });
+    choices.append(choice);
+  }
+}
+
+function finishEntry(message: string, count = 1) {
+  entry.value = '';
+  matchSuggestions = false;
+  commit();
+  if (count === 1) {
+    const added = content.querySelector<HTMLElement>('.to-get .item-row:last-child');
+    added?.classList.add('just-added');
+    if (!buyAgainOpen) added?.scrollIntoView({ block: 'nearest' });
+  }
+  announce(message);
+}
+
+function closeSuggestions() {
+  buyAgainOpen = false;
+  matchSuggestions = false;
+  renderComposer();
+}
+
+buyAgainButton.addEventListener('click', () => {
+  buyAgainOpen = !buyAgainOpen;
+  matchSuggestions = false;
+  renderComposer();
+});
+get('close-suggestions').addEventListener('click', () => {
+  closeSuggestions();
+  (buyAgainButton.hidden ? detailsButton : buyAgainButton).focus({ preventScroll: true });
+});
+document.addEventListener('pointerdown', event => {
+  if (!suggestionPanel.hidden && !composer.contains(event.target as Node)) closeSuggestions();
+});
+composer.addEventListener('focusout', event => {
+  if (event.relatedTarget && !composer.contains(event.relatedTarget as Node)) closeSuggestions();
+});
+composer.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || suggestionPanel.hidden) return;
+  const focusInPanel = suggestionPanel.contains(document.activeElement);
+  closeSuggestions();
+  if (focusInPanel) (buyAgainButton.hidden ? detailsButton : buyAgainButton).focus({ preventScroll: true });
+});
+
+entry.addEventListener('focus', () => {
+  buyAgainOpen = false;
+  matchSuggestions = true;
+  renderComposer();
+});
+entry.addEventListener('input', () => {
+  buyAgainOpen = false;
+  matchSuggestions = true;
+  renderComposer();
+});
+let shiftEnter = false;
+entry.addEventListener('keydown', event => {
+  shiftEnter = event.key === 'Enter' && event.shiftKey;
+  if (event.key !== 'Enter' || shiftEnter || event.isComposing) return;
+  event.preventDefault();
+  form.requestSubmit();
+});
+entry.addEventListener('keyup', () => {
+  shiftEnter = false;
+});
+entry.addEventListener('beforeinput', event => {
+  // Virtual keyboards can insert a newline without an Enter keydown.
+  if (shiftEnter || event.isComposing || !event.cancelable) return;
+  const lineBreak = event.inputType === 'insertLineBreak' || event.inputType === 'insertParagraph'
+    || (event.inputType === 'insertText' && event.data === '\n');
+  if (!lineBreak) return;
+  event.preventDefault();
+  form.requestSubmit();
+});
+addButton.addEventListener('pointerdown', event => {
+  if (document.activeElement === entry && !addButton.hidden) event.preventDefault();
+});
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const entries = parseItemEntries(entry.value);
+  if (!entries.length) return;
+  for (const { name, note } of entries) addItem(name, note);
+  finishEntry(entries.length === 1 ? `Added ${entries[0].name}` : `Added ${entries.length} items`, entries.length);
+});
+
+detailsButton.addEventListener('click', () => {
+  const [draft] = parseItemEntries(entry.value);
+  if (!draft) return;
+  const { name, note } = draft;
+  closeSuggestions();
+  openSheet('Item details');
+  const detailForm = element('form', 'stack-form');
+  const fields = itemFields();
+  fields.emoji.value = defaultEmoji(list, name);
+  fields.note.value = note;
+  let emojiMode: 'default' | 'custom' | 'automatic' = 'default';
+  fields.emoji.addEventListener('input', () => { emojiMode = 'custom'; });
+  fields.reset.addEventListener('click', () => {
+    emojiMode = 'automatic';
+    fields.emoji.value = automaticEmoji(name);
+  });
+
+  const save = element('button', 'primary', 'Add item');
+  save.type = 'submit';
+  detailForm.append(element('p', 'draft-name', name), fields.group, save);
+  sheetContent.append(detailForm);
+  detailForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const emoji = fields.emoji.value.trim();
+    if (emojiMode !== 'default') rememberEmoji(list, name, emojiMode === 'automatic' ? null : emoji);
+    addItem(name, fields.note.value.trim(), emoji);
+    sheet.close();
+    finishEntry(`Added ${name}`);
+    entry.focus({ preventScroll: true });
+  });
+});
+
+function focusName(input: HTMLInputElement) {
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+}
+
+function openItemEditor(item: Item) {
+  openSheet('Edit item');
+  const form = element('form', 'stack-form');
+  form.id = 'edit-item';
+  saveEdit.setAttribute('form', form.id);
+  const name = element('input');
+  name.value = item.name;
+  name.required = true;
+  const fields = itemFields();
+  fields.emoji.value = item.emoji;
+  fields.note.value = item.note;
+  let emojiMode: 'default' | 'custom' | 'automatic' = 'default';
+
+  name.addEventListener('input', () => {
+    if (emojiMode === 'automatic') fields.emoji.value = automaticEmoji(name.value);
+    else if (emojiMode === 'default') {
+      fields.emoji.value = name.value.trim() === item.name ? item.emoji : defaultEmoji(list, name.value);
+    }
+  });
+  fields.emoji.addEventListener('input', () => { emojiMode = 'custom'; });
+  fields.reset.addEventListener('click', () => {
+    emojiMode = 'automatic';
+    fields.emoji.value = automaticEmoji(name.value);
+  });
+
+  const actions = element('div', 'form-actions');
+  const remove = button('danger', 'Delete item');
+  const save = element('button', 'primary', 'Save changes');
+  save.type = 'submit';
+  actions.append(remove, save);
+  form.append(labeledField('Item name', name), fields.group, actions);
+  sheetContent.append(form);
+  focusName(name);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const newName = name.value.trim();
+    if (!newName) return;
+    item.name = newName;
+    item.emoji = fields.emoji.value.trim();
+    item.note = fields.note.value.trim();
+    if (emojiMode !== 'default') rememberEmoji(list, newName, emojiMode === 'automatic' ? null : item.emoji);
+    sheet.close();
+    commit();
+  });
+  remove.addEventListener('click', () => {
+    const current = store();
+    const index = current.items.indexOf(item);
+    current.items.splice(index, 1);
+    sheet.close();
+    const message = `Deleted ${item.name}`;
+    commit({ message, undo: () => { current.items.splice(index, 0, item); }, focusId: item.id });
+    undoButton.focus({ preventScroll: true });
+    announce(message);
+  });
+}
+
+function openStores() {
+  openSheet('Shops');
+  const options = element('ul', 'store-list');
+  for (const candidate of list.stores) {
+    const row = element('li', 'store-row');
+    const active = candidate.id === store().id;
+    const select = button('store-choice', '');
+    applyShopColor(select, candidate);
+    const basket = element('span', 'shop-icon');
+    basket.innerHTML = icon('basket');
+    select.append(basket, element('span', 'store-choice-name', candidate.name));
+    if (active) {
+      select.setAttribute('aria-current', 'true');
+      const mark = element('span', 'store-selected');
+      mark.innerHTML = icon('check');
+      select.append(mark);
+    }
+    select.addEventListener('click', () => {
+      sheet.close();
+      if (!active) changeStore(() => { list.selectedId = candidate.id; });
+    });
+    const manage = button('icon-button row-action', `Manage ${candidate.name}`, 'edit');
+    manage.addEventListener('click', () => openStoreEditor(candidate));
+    row.append(select, manage);
+    options.append(row);
+  }
+  const add = button('secondary new-store', 'New shop');
+  add.addEventListener('click', () => openStoreEditor());
+  sheetContent.append(options, add);
+}
+
+function openStoreEditor(candidate?: Store) {
+  openSheet(candidate ? 'Manage shop' : 'New shop');
+  const form = element('form', 'stack-form');
+  const back = button('quiet sheet-back', 'Back to shops');
+  back.addEventListener('click', openStores);
+  const name = element('input');
+  name.value = candidate?.name ?? '';
+  name.required = true;
+  const actions = element('div', 'form-actions');
+  const save = element('button', 'primary', candidate ? 'Save changes' : 'Create shop');
+  save.type = 'submit';
+  if (candidate) {
+    const remove = button('danger', 'Delete shop');
+    remove.addEventListener('click', () => confirmStoreDeletion(candidate));
+    actions.append(remove);
+  }
+  actions.append(save);
+  form.append(labeledField('Shop name', name), actions);
+  sheetContent.append(back, form);
+  focusName(name);
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const newName = name.value.trim();
+    if (!newName) return;
+    if (candidate) {
+      candidate.name = newName;
+      commit();
+      openStores();
+    } else {
+      const previous = store();
+      const created = createStore(createId(), newName, list.stores);
+      sheet.close();
+      changeStore(() => {
+        list.stores.push(created);
+        list.selectedId = created.id;
+      });
+      announce(`Switched from ${previous.name} to ${created.name}`);
+    }
+  });
+}
+
+function confirmStoreDeletion(candidate: Store) {
+  openSheet('Delete shop?');
+  const actions = element('div', 'form-actions');
+  const cancel = button('secondary', 'Cancel');
+  cancel.addEventListener('click', () => openStoreEditor(candidate));
+  const remove = button('danger danger-filled', 'Delete shop');
+  remove.addEventListener('click', () => {
+    changeStore(() => {
+      deleteStore(list, candidate.id);
+      delete scrollPositions[candidate.id];
+    });
+    flushScroll();
+    openStores();
+    announce(`Deleted ${candidate.name}`);
+  });
+  actions.append(cancel, remove);
+  sheetContent.append(element('p', 'delete-copy', `Delete ${candidate.name} and its shopping list and purchase suggestions?`), actions);
+}
+
+storeTrigger.addEventListener('click', openStores);
+renderList();
+renderComposer();
+shopping.scrollTop = scrollPositions[store().id] ?? 0;
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register(new URL('sw.js', document.baseURI)).catch(error => {
+    console.error('Trolley could not prepare offline access.', error);
+  });
+}

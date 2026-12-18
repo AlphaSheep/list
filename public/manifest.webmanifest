@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Trolley Shopping List",
+  "lang": "en-ZA",
+  "short_name": "Trolley",
+  "description": "A simple shopping list that works offline.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f6fa",
+  "theme_color": "#f5f6fa",
+  "icons": [
+    { "src": "./icons/basket-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/basket-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

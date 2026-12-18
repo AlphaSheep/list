@@ -1,0 +1,408 @@
+import { expect, type CDPSession, type Page } from '@playwright/test';
+import { createBdd } from 'playwright-bdd';
+
+const { Given, When, Then } = createBdd();
+
+const panel = (page: Page) => page.getByRole('dialog');
+const field = (page: Page) => page.locator('#item-entry');
+const item = (page: Page, name: string) => page.getByRole('checkbox', { name, exact: true });
+const suggestion = (page: Page, name: string) =>
+  page.getByRole('region', { name: /Buy again|Matching purchases/ }).getByRole('button', { name, exact: true });
+
+async function tap(page: Page, name: string) {
+  await page.getByRole('button', { name, exact: true }).tap();
+}
+
+async function pasteList(page: Page, text: string) {
+  await field(page).tap();
+  await field(page).evaluate((element, pasted) => {
+    const input = element as HTMLTextAreaElement;
+    const clipboard = new DataTransfer();
+    clipboard.setData('text/plain', pasted);
+    const event = new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true });
+    if (input.dispatchEvent(event)) {
+      // Synthetic clipboard events leave the browser's text insertion to the test.
+      input.setRangeText(pasted);
+      input.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }));
+    }
+  }, text);
+  await tap(page, 'Add item');
+}
+
+Given('Trolley is open', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('#store-name')).not.toBeEmpty();
+});
+
+Given('Trolley is open over local network HTTP', async ({ page, baseURL }) => {
+  const networkUrl = 'http://trolley.test/';
+  // Keep the browser on a non-loopback origin and serve the app from the test server.
+  await page.route(`${networkUrl}**`, async route => {
+    const path = new URL(route.request().url()).pathname;
+    const response = await route.fetch({ url: new URL(path, baseURL).href });
+    await route.fulfill({ response });
+  });
+  await page.goto(networkUrl);
+  expect(await page.evaluate(() => window.isSecureContext)).toBe(false);
+  await expect(page.locator('#store-name')).not.toBeEmpty();
+});
+
+Given('I have added {string}', async ({ page }, names: string) => {
+  await pasteList(page, names.split(', ').join('\n'));
+});
+
+Given('I have previously bought {string}', async ({ page }, names: string) => {
+  const purchases = names.split(', ');
+  await pasteList(page, purchases.join('\n'));
+  for (const name of purchases) await item(page, name).tap();
+  await tap(page, 'Clear completed items');
+});
+
+Given('I have added {int} items', async ({ page }, count: number) => {
+  await pasteList(page, Array.from({ length: count }, (_, i) => `Item ${i + 1}`).join('\n'));
+});
+
+When('I add a pasted list:', async ({ page }, names: string) => {
+  await pasteList(page, names);
+});
+
+When('I close the panel', async ({ page }) => tap(page, 'Close'));
+When('I tap {string}', async ({ page }, name: string) => tap(page, name));
+When('I reload Trolley', async ({ page }) => { await page.reload(); });
+
+When('I enter {string} and press Enter', async ({ page }, name: string) => {
+  await field(page).tap();
+  await field(page).fill(name);
+  await field(page).press('Enter');
+});
+
+When('I tap Enter on the on-screen keyboard', async ({ page }) => {
+  // Insert a newline without a keydown, as a virtual keyboard can.
+  await page.keyboard.insertText('\n');
+});
+
+When('I press Shift+Enter in the entry field', async ({ page }) => {
+  await field(page).press('Shift+Enter');
+});
+
+When('I continue typing {string}', async ({ page }, text: string) => {
+  await page.keyboard.insertText(text);
+});
+
+When('I enter {string} and tap Add', async ({ page }, name: string) => {
+  await field(page).fill(name);
+  await tap(page, 'Add item');
+});
+
+Then('the name field stays ready for typing', async ({ page }) => {
+  await expect(field(page)).toBeFocused();
+  await expect(field(page)).toHaveValue('');
+  await expect(field(page)).toBeInViewport({ ratio: 1 });
+});
+
+Then('no text field is focused', async ({ page }) => {
+  await expect(page.locator('input:focus, textarea:focus, [contenteditable=true]:focus')).toHaveCount(0);
+});
+
+Then('the {string} list is selected', async ({ page }, name: string) => {
+  await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+});
+
+Then('the list is empty', async ({ page }) => {
+  await expect(page.getByText('Your list is empty')).toBeVisible();
+});
+
+When('I tap the row for {string}', async ({ page }, name: string) => {
+  await item(page, name).getByText(name, { exact: true }).tap();
+});
+
+const grip = (page: Page, name: string) => page.getByRole('button', { name: `Reorder ${name}`, exact: true });
+
+async function moveTouch(cdp: CDPSession, x: number, startY: number, endY: number) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: startY }] });
+  for (let step = 1; step <= 8; step++) {
+    const y = startY + (endY - startY) * step / 8;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+  }
+}
+
+async function dragBetween(page: Page, name: string, target: string, offset: number, cancel = false) {
+  const source = (await grip(page, name).boundingBox())!;
+  const destination = (await grip(page, target).boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await moveTouch(cdp, source.x + source.width / 2, source.y + source.height / 2,
+      destination.y + destination.height / 2 + offset);
+    await expect(page.locator('.drag-preview')).toBeVisible();
+    await cdp.send('Input.dispatchTouchEvent', { type: cancel ? 'touchCancel' : 'touchEnd', touchPoints: [] });
+    await expect(page.locator('.drag-preview')).toHaveCount(0);
+  } finally {
+    await cdp.detach();
+  }
+}
+
+When('I drag {string} below {string}', async ({ page }, name: string, target: string) => {
+  await dragBetween(page, name, target, 10);
+});
+
+When('I drag {string} above {string}', async ({ page }, name: string, target: string) => {
+  await dragBetween(page, name, target, -10);
+});
+
+When('I cancel a drag of {string} below {string}', async ({ page }, name: string, target: string) => {
+  await dragBetween(page, name, target, 10, true);
+});
+
+When('I press {string} on the grip for {string}', async ({ page }, key: string, name: string) => {
+  await grip(page, name).press(key);
+});
+
+When('I drag the first item to the lower edge and hold', async ({ page, context }) => {
+  const source = (await grip(page, 'Item 1').boundingBox())!;
+  const list = (await page.getByRole('main').boundingBox())!;
+  const cdp = await context.newCDPSession(page);
+  try {
+    await moveTouch(cdp, source.x + source.width / 2, source.y + source.height / 2, list.y + list.height - 7);
+    await expect.poll(() => page.getByRole('main').evaluate(main => main.scrollTop)).toBeGreaterThan(100);
+  } finally {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+  }
+});
+
+Then('the list scrolls and the first item was moved down', async ({ page }) => {
+  await expect(page.getByRole('region', { name: 'To get' }).locator('.item-name').first()).toHaveText('Item 2');
+  await expect.poll(() => page.getByRole('main').evaluate(main => main.scrollTop)).toBeGreaterThan(100);
+});
+
+Then('Buy again is unavailable', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'Buy again', exact: true })).toBeHidden();
+});
+
+When('I add the item from its details', async ({ page }) => {
+  await panel(page).getByRole('button', { name: 'Add item', exact: true }).tap();
+});
+
+Then('the items to get are {string}', async ({ page }, names: string) => {
+  await expect(page.getByRole('region', { name: 'To get' }).locator('.item-name')).toHaveText(names.split(', '));
+  await expect(page.getByRole('region', { name: 'To get' }).getByRole('checkbox', { checked: false }))
+    .toHaveCount(names.split(', ').length);
+});
+
+Then('the completed items are {string}', async ({ page }, names: string) => {
+  await expect(page.getByRole('region', { name: 'Completed' }).locator('.item-name')).toHaveText(names.split(', '));
+  await expect(page.getByRole('region', { name: 'Completed' }).getByRole('checkbox', { checked: true }))
+    .toHaveCount(names.split(', ').length);
+});
+
+Then('completed names are struck through', async ({ page }) => {
+  await expect(page.getByRole('region', { name: 'Completed' }).locator('.item-name').first())
+    .toHaveCSS('text-decoration-line', 'line-through');
+});
+
+When('the keyboard leaves little room for the editor', async ({ page }) => {
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 280 });
+});
+
+Then('I can see both Save item and Close at the top right', async ({ page }) => {
+  const header = panel(page).locator('header');
+  const save = header.getByRole('button', { name: 'Save item' });
+  const close = header.getByRole('button', { name: 'Close' });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  const left = (await save.boundingBox())!;
+  const right = (await close.boundingBox())!;
+  expect(left.x).toBeGreaterThan(page.viewportSize()!.width / 2);
+  expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
+  expect(right.y).toBeLessThan(80);
+});
+
+Then("the {word} name I'm editing is {string}", async ({ page }, kind: string, name: string) => {
+  const input = panel(page).getByRole('textbox', { name: kind + ' name' });
+  await expect(input).toBeFocused();
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await expect(input).toHaveValue(name);
+});
+
+When('I rename the item to {string}', async ({ page }, name: string) => {
+  await panel(page).getByRole('textbox', { name: 'Item name' }).fill(name);
+});
+
+When('I set the emoji to {string} and the note to {string}', async ({ page }, emoji: string, note: string) => {
+  await panel(page).getByRole('textbox', { name: 'Emoji', exact: true }).fill(emoji);
+  await panel(page).getByRole('textbox', { name: 'Quantity or note' }).fill(note);
+});
+
+Then('the quantity or note field contains {string}', async ({ page }, note: string) => {
+  await expect(panel(page).getByRole('textbox', { name: 'Quantity or note' })).toHaveValue(note);
+});
+
+Then('{string} shows {string} and the note {string}', async ({ page }, name: string, emoji: string, note: string) => {
+  await expect(item(page, name).locator('.item-emoji')).toHaveText(emoji);
+  await expect(item(page, name).locator('.item-note')).toHaveText(note);
+  await expect(item(page, name)).toHaveAccessibleDescription(note);
+});
+
+Then('{string} shows {string} with no note', async ({ page }, name: string, emoji: string) => {
+  await expect(item(page, name).locator('.item-emoji')).toHaveText(emoji);
+  await expect(item(page, name).locator('.item-note')).toHaveCount(0);
+});
+
+When('I tap the suggestion {string}', async ({ page }, name: string) => {
+  await suggestion(page, name).tap();
+});
+
+Then('{string} is suggested', async ({ page }, name: string) => {
+  await expect(suggestion(page, name)).toBeVisible();
+});
+
+Then('the matching purchases in order are {string}', async ({ page }, names: string) => {
+  const matches = page.getByRole('region', { name: 'Matching purchases' });
+  await expect(matches.locator('.suggestion-name')).toHaveText(names.split(', '));
+});
+
+Then('{string} is not suggested', async ({ page }, name: string) => {
+  await expect(suggestion(page, name)).toHaveCount(0);
+});
+
+When('I type {string} in the entry field', async ({ page }, value: string) => {
+  await field(page).fill(value);
+});
+
+When('I erase the query', async ({ page }) => {
+  await field(page).clear();
+});
+
+When('I open the shop picker', async ({ page }) => {
+  await page.locator('#store-trigger').tap();
+});
+
+When('I name the shop {string}', async ({ page }, name: string) => {
+  await panel(page).getByRole('textbox', { name: 'Shop name' }).fill(name);
+});
+
+When('I create the shop {string}', async ({ page }, name: string) => {
+  await page.locator('#store-trigger').tap();
+  await tap(page, 'New shop');
+  await panel(page).getByRole('textbox', { name: 'Shop name' }).fill(name);
+  await tap(page, 'Create shop');
+});
+
+When('I select the shop {string}', async ({ page }, name: string) => {
+  await page.locator('#store-trigger').tap();
+  await panel(page).getByRole('button', { name, exact: true }).tap();
+});
+
+Then('the shop picker omits {string}', async ({ page }, name: string) => {
+  await expect(panel(page).getByRole('button', { name, exact: true })).toHaveCount(0);
+});
+
+const rememberedGradient = new WeakMap<Page, string>();
+
+async function headerGradient(page: Page) {
+  const header = page.getByRole('banner');
+  await expect(header).toHaveCSS('background-image', /gradient/);
+  return header.evaluate(node => getComputedStyle(node).backgroundImage);
+}
+
+Given("I remember the current shop's header gradient", async ({ page }) => {
+  rememberedGradient.set(page, await headerGradient(page));
+});
+
+Then('the shop has a different header gradient', async ({ page }) => {
+  expect(await headerGradient(page)).not.toBe(rememberedGradient.get(page));
+});
+
+Then('the shop has its original header gradient', async ({ page }) => {
+  expect(await headerGradient(page)).toBe(rememberedGradient.get(page));
+});
+
+Then('the shop selector and {string} are fully on screen', async ({ page }, count: string) => {
+  const header = page.getByRole('banner');
+  await expect(header.getByRole('button')).toBeInViewport({ ratio: 1 });
+  await expect(header.getByText(count)).toBeInViewport({ ratio: 1 });
+});
+
+const scrolledTo = 785;
+
+When('I scroll partway down the shopping list', async ({ page }) => {
+  await page.getByRole('main').evaluate((element, scrollTop) => { element.scrollTop = scrollTop; }, scrolledTo);
+  await expect.poll(() => page.getByRole('main').evaluate(element => element.scrollTop)).toBe(scrolledTo);
+});
+
+When('I suspend and resume Trolley', async ({ page, context }) => {
+  const cdp = await context.newCDPSession(page);
+  try {
+    await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
+    await cdp.send('Page.setWebLifecycleState', { state: 'active' });
+  } finally {
+    await cdp.detach();
+  }
+});
+
+Then('the shopping list is at the same scroll position', async ({ page }) => {
+  await expect.poll(() => page.getByRole('main').evaluate(element => element.scrollTop)).toBe(scrolledTo);
+});
+
+Given('the offline app shell is ready', async ({ page }) => {
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+});
+
+When('I go offline and reopen Trolley', async ({ page, context }) => {
+  const url = page.url();
+  await context.setOffline(true);
+  await page.goto('about:blank');
+  await page.goto(url);
+});
+
+Then('the install manifest and app icons load', async ({ page }) => {
+  const manifest = await page.evaluate(async () => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!;
+    const manifest = await (await fetch(link.href)).json();
+    const icons = await Promise.all(manifest.icons.map(async (icon: { src: string; sizes: string }) => {
+      const image = new Image();
+      image.src = new URL(icon.src, link.href).href;
+      await image.decode();
+      return { size: `${image.naturalWidth}x${image.naturalHeight}`, declared: icon.sizes };
+    }));
+    return { display: manifest.display, start: manifest.start_url, icons };
+  });
+  expect(manifest).toEqual({
+    display: 'standalone', start: './',
+    icons: [{ size: '192x192', declared: '192x192' }, { size: '512x512', declared: '512x512' }],
+  });
+});
+
+Then('the mobile layout has readable, tappable rows and controls in both themes', async ({ page }) => {
+  const colors = [];
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    colors.push(await page.locator('body').evaluate(body => getComputedStyle(body).color));
+    const row = item(page, 'Milk');
+    const box = (await row.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(190);
+    expect(box.y).toBeLessThan(75);
+    expect((await grip(page, 'Milk').boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    await expect(page.getByRole('heading', { name: 'Shopping list' })).toHaveCount(0);
+    await expect(row.locator('.item-note')).toBeVisible();
+    await expect(row.locator('.item-note')).toHaveCSS('font-size', '14px');
+    await expect(item(page, 'Apples').locator('.item-name')).toHaveCSS('text-decoration-line', 'line-through');
+
+    const add = (await field(page).boundingBox())!;
+    expect(add.height).toBeGreaterThanOrEqual(44);
+    expect(add.y + add.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width);
+    expect(await page.getByRole('main').evaluate(main => main.scrollWidth)).toBe(page.viewportSize()!.width);
+  }
+  expect(colors[0]).not.toBe(colors[1]);
+});
+
+Then('{string} is the first item to get', async ({ page }, name: string) => {
+  await expect(page.getByRole('region', { name: 'To get' }).getByRole('checkbox').first())
+    .toHaveAccessibleName(name);
+});
+
+Then('the row for {string} is in view', async ({ page }, name: string) => {
+  await expect(item(page, name)).toBeInViewport({ ratio: 1 });
+});

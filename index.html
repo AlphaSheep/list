@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en-ZA">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="theme-color" content="#f5f6fa" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#15161c" media="(prefers-color-scheme: dark)">
+    <meta name="description" content="A simple shopping list that works offline.">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icons/basket.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icons/basket-192.png">
+    <title>Trolley · Shopping list</title>
+  </head>
+  <body>
+    <div class="app">
+      <header class="app-bar">
+        <div class="wrap bar-inner">
+          <button type="button" class="store-trigger" id="store-trigger" aria-haspopup="dialog">
+            <span class="shop-icon" data-icon="basket"></span><span id="store-name"></span><span data-icon="chevron"></span>
+          </button>
+          <p id="progress" class="progress" hidden></p>
+        </div>
+      </header>
+      <main class="shopping" id="shopping" aria-label="Shopping list">
+        <div class="wrap content">
+          <p id="storage-error" class="storage-error" role="alert" hidden>Changes couldn’t be saved to this device.</p>
+          <div id="shopping-content"></div>
+        </div>
+      </main>
+      <footer class="dock">
+        <div class="wrap dock-inner">
+          <div id="undo-bar" class="undo-bar" hidden>
+            <span data-icon="undo"></span><span id="undo-message"></span>
+            <button type="button" class="quiet" id="undo-clear">Undo</button>
+            <button type="button" class="icon-button" id="dismiss-undo" aria-label="Dismiss undo"><span data-icon="close"></span></button>
+          </div>
+          <div class="composer" id="composer">
+            <section class="suggestions" id="suggestions" aria-labelledby="suggestion-title" hidden>
+              <div class="suggestion-header">
+                <h2 id="suggestion-title">Buy again</h2>
+                <button type="button" class="icon-button" id="close-suggestions" aria-label="Close suggestions"><span data-icon="close"></span></button>
+              </div>
+              <div class="suggestion-grid" id="suggestion-grid"></div>
+            </section>
+            <form class="entry-form" id="entry-form">
+              <label for="item-entry" class="entry-plus" data-icon="plus"></label>
+              <textarea id="item-entry" rows="1" aria-label="Item name" aria-describedby="entry-hint"
+                placeholder="Add an item…" enterkeyhint="enter"></textarea>
+              <span id="entry-hint" class="sr-only">You can paste several items, one per line.</span>
+              <button type="button" class="icon-button composer-action" id="buy-again" aria-controls="suggestions" aria-expanded="false" hidden>
+                <span data-icon="repeat"></span><span>Buy again</span>
+              </button>
+              <button type="button" class="icon-button composer-action" id="item-details" aria-label="Item details" aria-haspopup="dialog" title="Item details" hidden><span>Details</span></button>
+              <button type="submit" class="primary submit-item" aria-label="Add item" hidden>Add</button>
+            </form>
+          </div>
+        </div>
+      </footer>
+    </div>
+    <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
+      <div class="sheet-body">
+        <header class="sheet-header">
+          <h2 id="sheet-title"></h2>
+          <button type="submit" class="icon-button primary save-edit" aria-label="Save item"><span data-icon="check"></span></button>
+          <button type="button" class="icon-button close-sheet" aria-label="Close" autofocus><span data-icon="close"></span></button>
+        </header>
+        <div id="sheet-content"></div>
+      </div>
+    </dialog>
+    <p class="sr-only" id="drag-help">Drag to reorder, or use the Up and Down arrow keys.</p>
+    <div class="sr-only" id="announcement" role="status" aria-atomic="true"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

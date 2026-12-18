@@ -1,0 +1,178 @@
+import { suggestEmoji } from './emoji.ts';
+
+export interface ItemDetails {
+  name: string;
+  emoji: string;
+  note: string;
+}
+
+export interface Item extends ItemDetails {
+  id: string;
+  checked: boolean;
+}
+
+export interface Purchase {
+  name: string;
+  emoji: string;
+  count: number;
+  lastPurchased: number;
+}
+
+interface ClearUndo {
+  removed: { item: Item; index: number }[];
+  previousPurchases: Record<string, Purchase | null>;
+}
+
+export interface Store {
+  id: string;
+  colorIndex: number;
+  name: string;
+  items: Item[];
+  purchases: Record<string, Purchase>;
+  undo: ClearUndo | null;
+}
+
+export interface ShoppingList {
+  selectedId: string;
+  stores: Store[];
+  emojiOverrides: Record<string, string | null>;
+}
+
+export function createStore(id: string, name: string, existing: Store[] = []): Store {
+  const used = new Set(existing.map(shop => shop.colorIndex));
+  let colorIndex = 0;
+  while (used.has(colorIndex)) colorIndex++;
+  return { id, colorIndex, name: name.trim(), items: [], purchases: {}, undo: null };
+}
+
+export function createList(): ShoppingList {
+  const store = createStore('groceries', 'Groceries');
+  return { selectedId: store.id, stores: [store], emojiOverrides: {} };
+}
+
+export function selectedStore(list: ShoppingList): Store {
+  return list.stores.find(store => store.id === list.selectedId) ?? list.stores[0];
+}
+
+export function deleteStore(list: ShoppingList, id: string) {
+  const index = list.stores.findIndex(store => store.id === id);
+  if (index < 0) return;
+  list.stores.splice(index, 1);
+  if (!list.stores.length) list.stores.push(createStore('groceries', 'Groceries'));
+  if (list.selectedId === id) {
+    list.selectedId = list.stores[Math.min(index, list.stores.length - 1)].id;
+  }
+}
+
+export function parseItemEntries(text: string): Pick<ItemDetails, 'name' | 'note'>[] {
+  return text.split(/\r\n?|\n/u).map(line => line.trim()).filter(Boolean).map(line => {
+    const quantity = /\s(x\d+)$/u.exec(line);
+    if (!quantity) return { name: line, note: '' };
+    return { name: line.slice(0, quantity.index).trimEnd(), note: quantity[1] };
+  });
+}
+
+function normalized(name: string): string {
+  return name.normalize('NFKC').trim().toLowerCase().replace(/\s+/gu, ' ');
+}
+
+function itemKey(name: string): string {
+  return `item:${normalized(name)}`;
+}
+
+export function defaultEmoji(list: ShoppingList, name: string): string {
+  return list.emojiOverrides[itemKey(name)] ?? suggestEmoji(name);
+}
+
+export function rememberEmoji(list: ShoppingList, name: string, emoji: string | null): void {
+  list.emojiOverrides[itemKey(name)] = emoji;
+}
+
+export function moveItem(store: Store, id: string, destination: number): boolean {
+  const item = store.items.find(entry => entry.id === id);
+  if (!item) return false;
+
+  const group = store.items.filter(entry => entry.checked === item.checked);
+  const source = group.indexOf(item);
+  if (!Number.isInteger(destination) || destination < 0 || destination >= group.length || source === destination) {
+    return false;
+  }
+
+  group.splice(source, 1);
+  group.splice(destination, 0, item);
+  let index = 0;
+  store.items = store.items.map(entry => entry.checked === item.checked ? group[index++] : entry);
+  return true;
+}
+
+export function clearCompleted(store: Store, purchasedAt: number): number {
+  const removed = store.items.flatMap((item, index) => item.checked ? [{ item, index }] : []);
+  if (!removed.length) return 0;
+
+  const previousPurchases: ClearUndo['previousPurchases'] = {};
+  for (const { item } of removed) {
+    const key = itemKey(item.name);
+    const previous = store.purchases[key];
+    if (!Object.hasOwn(previousPurchases, key)) previousPurchases[key] = previous ?? null;
+    store.purchases[key] = {
+      name: item.name,
+      emoji: item.emoji,
+      count: (previous?.count ?? 0) + 1,
+      lastPurchased: purchasedAt,
+    };
+  }
+  store.items = store.items.filter(item => !item.checked);
+  store.undo = { removed, previousPurchases };
+  return removed.length;
+}
+
+export function undoClear(store: Store): number {
+  if (!store.undo) return 0;
+  const { removed, previousPurchases } = store.undo;
+  for (const { item, index } of removed) store.items.splice(index, 0, item);
+  for (const [key, previous] of Object.entries(previousPurchases)) {
+    if (previous) store.purchases[key] = previous;
+    else delete store.purchases[key];
+  }
+  store.undo = null;
+  return removed.length;
+}
+
+function matchRank(name: string, query: string): number {
+  if (!query || name === query) return 0;
+  if (name.startsWith(query)) return 1;
+  if (name.includes(query)) return 2;
+
+  // Try each possible start so a tighter match later in the name counts.
+  const [first, ...rest] = query;
+  let best = Infinity;
+  for (let start = name.indexOf(first); start >= 0; start = name.indexOf(first, start + first.length)) {
+    let end = start + first.length;
+    for (const character of rest) {
+      const index = name.indexOf(character, end);
+      if (index < 0) return best;
+      end = index + character.length;
+    }
+    const skipped = end - start - query.length;
+    best = Math.min(best, 2 + skipped);
+  }
+  return best;
+}
+
+export function getSuggestions(list: ShoppingList, query: string, limit = 8): Purchase[] {
+  const store = selectedStore(list);
+  const existing = new Set(store.items.map(item => itemKey(item.name)));
+  const search = normalized(query);
+  return Object.values(store.purchases)
+    .filter(purchase => !existing.has(itemKey(purchase.name)))
+    .map(purchase => ({ purchase, rank: matchRank(normalized(purchase.name), search) }))
+    .filter(match => Number.isFinite(match.rank))
+    .sort((a, b) => a.rank - b.rank || b.purchase.count - a.purchase.count
+      || b.purchase.lastPurchased - a.purchase.lastPurchased || a.purchase.name.localeCompare(b.purchase.name))
+    .slice(0, limit)
+    .map(({ purchase }) => {
+      const override = list.emojiOverrides[itemKey(purchase.name)];
+      const emoji = override === null ? suggestEmoji(purchase.name) : override ?? purchase.emoji;
+      return { ...purchase, emoji };
+    });
+}
