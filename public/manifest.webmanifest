@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Trolley Shopping List",
+  "name": "List",
   "lang": "en-ZA",
-  "short_name": "Trolley",
+  "short_name": "List",
   "description": "A simple shopping list that works offline.",
   "start_url": "./",
   "scope": "./",
