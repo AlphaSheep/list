@@ -1,6 +1,15 @@
 Feature: Managing shops
   Background:
-    Given Trolley is open
+    Given List app is open
+
+  Scenario: Visit the project on GitHub without losing my list
+    Given I have added "Milk"
+    When I open the shop picker
+    Then no text field is focused
+    When I follow the GitHub link
+    Then the project opens in a new tab
+    When I close the panel
+    Then the items to get are "Milk"
 
   Scenario: Recognise my shop by its header when switching lists
     Given I remember the current shop's header gradient
@@ -9,7 +18,7 @@ Feature: Managing shops
     Then the shop has a different header gradient
     And the shop selector and "1 item left" are fully on screen
     When I select the shop "Groceries"
-    And I reload Trolley
+    And I reload List app
     Then the shop has its original header gradient
 
   Scenario: Start typing a new shop name as soon as I open Manage shop
@@ -36,7 +45,7 @@ Feature: Managing shops
     And I name the shop "Corner Market"
     And I tap "Save changes"
     And I close the panel
-    And I reload Trolley
+    And I reload List app
     Then the "Corner Market" list is selected
     And the items to get are "Apples, Rice"
     When I select the shop "Groceries"
@@ -55,10 +64,10 @@ Feature: Managing shops
     And I create the shop "Market"
     And I select the shop "Groceries"
     When I scroll partway down the shopping list
-    And I suspend and resume Trolley
+    And I suspend and resume List app
     Then the shopping list is at the same scroll position
     When I select the shop "Market"
     And I select the shop "Groceries"
     Then the shopping list is at the same scroll position
-    When I reload Trolley
+    When I reload List app
     Then the shopping list is at the same scroll position

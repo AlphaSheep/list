@@ -1,6 +1,6 @@
 Feature: Shopping over a local network
   Background:
-    Given Trolley is open over local network HTTP
+    Given List app is open over local network HTTP
 
   Scenario: Add an item by tapping Add and keep typing
     When I enter "Milk" and tap Add
@@ -10,7 +10,7 @@ Feature: Shopping over a local network
     And I tap Enter on the on-screen keyboard
     Then the row for "Bread" is in view
     And the name field stays ready for typing
-    When I reload Trolley
+    When I reload List app
     Then the items to get are "Milk, Bread"
 
   Scenario: Create a shop and return to the original list
@@ -18,7 +18,7 @@ Feature: Shopping over a local network
     Then the "Market" list is selected
     And the list is empty
     And no text field is focused
-    When I reload Trolley
+    When I reload List app
     Then the "Market" list is selected
     When I select the shop "Groceries"
     Then the "Groceries" list is selected

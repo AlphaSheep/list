@@ -1,11 +1,11 @@
 Feature: The installed app works in the supermarket
   Background:
-    Given Trolley is open
+    Given List app is open
 
   Scenario: The cached app can launch offline and save changes
     Given I have added "Milk, Apples"
     And the offline app shell is ready
-    When I go offline and reopen Trolley
+    When I go offline and reopen List app
     Then the "Groceries" list is selected
     And the items to get are "Milk, Apples"
     And the install manifest and app icons load
@@ -13,7 +13,7 @@ Feature: The installed app works in the supermarket
     And I tap "Clear completed items"
     And I tap "Buy again"
     And I tap the suggestion "Milk"
-    And I reload Trolley
+    And I reload List app
     Then the items to get are "Apples, Milk"
     And no text field is focused
 

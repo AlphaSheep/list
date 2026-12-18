@@ -560,7 +560,15 @@ function openStores() {
   }
   const add = button('secondary new-store', 'New shop');
   add.addEventListener('click', () => openStoreEditor());
-  sheetContent.append(options, add);
+
+  const github = element('a', 'icon-button github-link');
+  github.href = 'https://github.com/AlphaSheep/list';
+  github.target = '_blank';
+  github.rel = 'noopener noreferrer';
+  github.title = 'View source on GitHub (opens in a new tab)';
+  github.setAttribute('aria-label', github.title);
+  github.innerHTML = icon('github');
+  sheetContent.append(options, add, github);
 }
 
 function openStoreEditor(candidate?: Store) {
@@ -631,6 +639,6 @@ shopping.scrollTop = scrollPositions[store().id] ?? 0;
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register(new URL('sw.js', document.baseURI)).catch(error => {
-    console.error('Trolley could not prepare offline access.', error);
+    console.error('List could not prepare offline access.', error);
   });
 }

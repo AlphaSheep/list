@@ -1,6 +1,6 @@
 Feature: Shopping on a phone
   Background:
-    Given Trolley is open
+    Given List app is open
 
   Scenario: Typing is explicit and Enter keeps rapid entry ready
     Then the "Groceries" list is selected
@@ -26,7 +26,7 @@ Feature: Shopping on a phone
     Then the items to get are "Bread"
     And the completed items are "Apples, Milk"
     And completed names are struck through
-    When I reload Trolley
+    When I reload List app
     Then the completed items are "Apples, Milk"
     And "Apples" shows "🍎" and the note "x12"
     And no text field is focused
@@ -63,7 +63,7 @@ Feature: Shopping on a phone
     And I tap the row for "Rice"
     And I drag "Apples" below "Eggs"
     And I drag "Rice" above "Bread"
-    And I reload Trolley
+    And I reload List app
     Then the items to get are "Milk, Eggs, Apples"
     And the completed items are "Rice, Bread"
     When I tap the row for "Rice"
@@ -130,7 +130,7 @@ Feature: Shopping on a phone
     When I tap "Clear completed items"
     And I tap "Buy again"
     Then "Bread" is suggested
-    When I reload Trolley
+    When I reload List app
     And I tap "Undo"
     Then the completed items are "Bread"
     And the items to get are "Apples, Milk"

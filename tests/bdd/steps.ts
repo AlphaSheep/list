@@ -29,13 +29,13 @@ async function pasteList(page: Page, text: string) {
   await tap(page, 'Add item');
 }
 
-Given('Trolley is open', async ({ page }) => {
+Given('List app is open', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('#store-name')).not.toBeEmpty();
 });
 
-Given('Trolley is open over local network HTTP', async ({ page, baseURL }) => {
-  const networkUrl = 'http://trolley.test/';
+Given('List app is open over local network HTTP', async ({ page, baseURL }) => {
+  const networkUrl = 'http://list.test/';
   // Keep the browser on a non-loopback origin and serve the app from the test server.
   await page.route(`${networkUrl}**`, async route => {
     const path = new URL(route.request().url()).pathname;
@@ -68,7 +68,7 @@ When('I add a pasted list:', async ({ page }, names: string) => {
 
 When('I close the panel', async ({ page }) => tap(page, 'Close'));
 When('I tap {string}', async ({ page }, name: string) => tap(page, name));
-When('I reload Trolley', async ({ page }) => { await page.reload(); });
+When('I reload List app', async ({ page }) => { await page.reload(); });
 
 When('I enter {string} and press Enter', async ({ page }, name: string) => {
   await field(page).tap();
@@ -277,6 +277,18 @@ When('I open the shop picker', async ({ page }) => {
   await page.locator('#store-trigger').tap();
 });
 
+When('I follow the GitHub link', async ({ page, context }) => {
+  await context.route('https://github.com/**', route => route.fulfill({ body: 'GitHub' }));
+  const link = panel(page).getByRole('link', { name: /GitHub/ });
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await link.tap();
+});
+
+Then('the project opens in a new tab', async ({ page, context }) => {
+  await expect.poll(() => context.pages().map(tab => tab.url())).toContain('https://github.com/AlphaSheep/list');
+  await expect(panel(page)).toBeVisible();
+});
+
 When('I name the shop {string}', async ({ page }, name: string) => {
   await panel(page).getByRole('textbox', { name: 'Shop name' }).fill(name);
 });
@@ -330,7 +342,7 @@ When('I scroll partway down the shopping list', async ({ page }) => {
   await expect.poll(() => page.getByRole('main').evaluate(element => element.scrollTop)).toBe(scrolledTo);
 });
 
-When('I suspend and resume Trolley', async ({ page, context }) => {
+When('I suspend and resume List app', async ({ page, context }) => {
   const cdp = await context.newCDPSession(page);
   try {
     await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
@@ -348,7 +360,7 @@ Given('the offline app shell is ready', async ({ page }) => {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
 });
 
-When('I go offline and reopen Trolley', async ({ page, context }) => {
+When('I go offline and reopen List app', async ({ page, context }) => {
   const url = page.url();
   await context.setOffline(true);
   await page.goto('about:blank');

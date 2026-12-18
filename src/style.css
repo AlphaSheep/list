@@ -344,6 +344,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .store-choice-name { font-weight: 700; overflow-wrap: anywhere; }
 .store-selected { color: var(--control); margin-left: auto; }
 .new-store { width: 100%; margin-top: 12px; }
+.github-link { display: flex; height: 44px; margin: 8px auto -8px; color: var(--muted); }
 .sheet-back { margin: 0 0 8px -8px; }
 .delete-copy { line-height: 1.5; margin-bottom: 14px; overflow-wrap: anywhere; }
 

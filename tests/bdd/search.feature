@@ -1,6 +1,6 @@
 Feature: Searching previous purchases
   Background:
-    Given Trolley is open
+    Given List app is open
 
   Scenario: Get matching suggestions and add a purchase with one tap
     Given I have added "Milk, Bread"
