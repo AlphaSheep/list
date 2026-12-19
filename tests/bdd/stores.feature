@@ -71,3 +71,17 @@ Feature: Managing shops
     Then the shopping list is at the same scroll position
     When I reload List app
     Then the shopping list is at the same scroll position
+
+  Scenario: Clear the current shop without affecting another shop's list
+    Given I have added "Milk"
+    When I create the shop "Market"
+    And I have added "Apples, Rice"
+    And I tap "List actions"
+    And I tap "Clear entire list"
+    Then the "Market" list is selected
+    And the list is empty
+    When I select the shop "Groceries"
+    Then the items to get are "Milk"
+    When I select the shop "Market"
+    And I tap "Undo"
+    Then the items to get are "Apples, Rice"

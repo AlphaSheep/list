@@ -1,7 +1,7 @@
 import './style.css';
 import { suggestEmoji as automaticEmoji } from './emoji.ts';
 import {
-  clearCompleted, createStore, defaultEmoji, deleteStore, getSuggestions, moveItem,
+  clearCompleted, clearList, createStore, defaultEmoji, deleteStore, getSuggestions, moveItem,
   parseItemEntries, rememberEmoji, selectedStore, undoClear, type Item, type Store,
 } from './domain.ts';
 import { icon, type Icon } from './icons.ts';
@@ -47,6 +47,7 @@ const detailsButton = get<HTMLButtonElement>('item-details');
 const suggestionPanel = get('suggestions');
 const composer = get('composer');
 const progress = get('progress');
+const listActions = get<HTMLButtonElement>('list-actions');
 const sheet = get<HTMLDialogElement>('sheet');
 const sheetContent = get('sheet-content');
 const saveEdit = sheet.querySelector<HTMLButtonElement>('.save-edit')!;
@@ -175,6 +176,20 @@ function reorder(id: string, position: number) {
   announce(`${moved?.name} moved to position ${position + 1}`);
 }
 
+function clearItems(scope: 'all' | 'completed') {
+  const current = store();
+  const count = scope === 'all' ? clearList(current, Date.now()) : clearCompleted(current, Date.now());
+  if (!count || !current.undo) return;
+  if (sheet.open) {
+    current.undo.scrollTop = shopping.scrollTop;
+    sheet.close();
+  }
+  commit();
+  undoButton.focus({ preventScroll: true });
+  const kind = scope === 'completed' ? 'completed ' : '';
+  announce(`${count} ${kind}${count === 1 ? 'item' : 'items'} cleared`);
+}
+
 function section(items: Item[], complete: boolean): HTMLElement {
   const id = complete ? 'completed' : 'to-get';
   const result = element('section', `list-section ${id}`);
@@ -188,13 +203,7 @@ function section(items: Item[], complete: boolean): HTMLElement {
     header.append(element('span', 'count', String(items.length)));
     const clear = button('quiet clear', 'Clear');
     clear.setAttribute('aria-label', 'Clear completed items');
-    clear.addEventListener('click', () => {
-      const wasFocused = document.activeElement === clear;
-      const count = clearCompleted(store(), Date.now());
-      commit();
-      if (wasFocused) undoButton.focus({ preventScroll: true });
-      announce(`${count} completed ${count === 1 ? 'item' : 'items'} cleared`);
-    });
+    clear.addEventListener('click', () => clearItems('completed'));
     header.append(clear);
   }
 
@@ -216,6 +225,7 @@ function renderList() {
   applyShopColor(appBar, current);
   get('store-name').textContent = current.name;
   progress.hidden = current.items.length === 0;
+  listActions.hidden = current.items.length === 0;
   progress.textContent = remaining.length
     ? `${remaining.length} ${remaining.length === 1 ? 'item' : 'items'} left`
     : 'All ticked off';
@@ -251,9 +261,15 @@ undoButton.addEventListener('click', () => {
     content.querySelector<HTMLElement>(`[data-focus-key="check-${CSS.escape(action.focusId)}"]`)?.focus({ preventScroll: true });
     announce('Action undone');
   } else {
+    const scrollTop = store().undo?.scrollTop;
     const count = undoClear(store());
     commit();
-    content.querySelector<HTMLElement>('.clear')?.focus({ preventScroll: true });
+    if (scrollTop !== undefined) {
+      shopping.scrollTop = scrollTop;
+      listActions.focus({ preventScroll: true });
+    } else {
+      content.querySelector<HTMLElement>('.clear')?.focus({ preventScroll: true });
+    }
     announce(`${count} ${count === 1 ? 'item restored' : 'items restored'}`);
   }
 });
@@ -275,6 +291,21 @@ function openSheet(title: string) {
 closeSheet.addEventListener('click', () => sheet.close());
 sheet.addEventListener('click', event => {
   if (event.target === sheet) sheet.close();
+});
+
+listActions.addEventListener('click', () => {
+  openSheet('List actions');
+  const actions = element('div', 'list-actions');
+  const items = store().items;
+  if (items.some(item => item.checked) && items.some(item => !item.checked)) {
+    const completed = button('secondary', 'Clear completed');
+    completed.addEventListener('click', () => clearItems('completed'));
+    actions.append(completed);
+  }
+  const all = button('danger danger-filled', 'Clear entire list');
+  all.addEventListener('click', () => clearItems('all'));
+  actions.append(all);
+  sheetContent.append(actions);
 });
 
 function syncViewport() {

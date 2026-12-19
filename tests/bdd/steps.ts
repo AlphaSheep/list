@@ -105,6 +105,16 @@ Then('no text field is focused', async ({ page }) => {
   await expect(page.locator('input:focus, textarea:focus, [contenteditable=true]:focus')).toHaveCount(0);
 });
 
+Then('the {string} button is fully on screen', async ({ page }, name: string) => {
+  await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+});
+
+Then('the {string} button is focused and fully on screen', async ({ page }, name: string) => {
+  const button = page.getByRole('button', { name, exact: true });
+  await expect(button).toBeFocused();
+  await expect(button).toBeInViewport({ ratio: 1 });
+});
+
 Then('the {string} list is selected', async ({ page }, name: string) => {
   await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
 });
@@ -332,7 +342,7 @@ Then('the shop has its original header gradient', async ({ page }) => {
 
 Then('the shop selector and {string} are fully on screen', async ({ page }, count: string) => {
   const header = page.getByRole('banner');
-  await expect(header.getByRole('button')).toBeInViewport({ ratio: 1 });
+  await expect(header.locator('#store-trigger')).toBeInViewport({ ratio: 1 });
   await expect(header.getByText(count)).toBeInViewport({ ratio: 1 });
 });
 

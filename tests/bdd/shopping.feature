@@ -127,7 +127,8 @@ Feature: Shopping on a phone
     Given I have added "Apples, Bread, Milk"
     When I tap the row for "Bread"
     Then Buy again is unavailable
-    When I tap "Clear completed items"
+    When I tap "List actions"
+    And I tap "Clear completed"
     And I tap "Buy again"
     Then "Bread" is suggested
     When I reload List app
@@ -139,6 +140,48 @@ Feature: Shopping on a phone
     When I tap "Edit Bread"
     And I tap "Delete item"
     Then Buy again is unavailable
+
+  Scenario: Start a fresh list while keeping purchases for Buy again
+    Given I have previously bought "Eggs"
+    And I have added "Apples, Bread, Milk x2"
+    When I tap the row for "Bread"
+    And I tap "List actions"
+    Then the "Clear entire list" button is fully on screen
+    And no text field is focused
+    When I tap "Clear entire list"
+    Then the list is empty
+    And the "Undo" button is focused and fully on screen
+    And no text field is focused
+    When I tap "Buy again"
+    Then "Bread" is suggested
+    And "Eggs" is suggested
+    And "Apples" is not suggested
+    And "Milk" is not suggested
+    When I reload List app
+    Then the list is empty
+    When I tap "Undo"
+    Then the items to get are "Apples, Milk"
+    And the completed items are "Bread"
+    And "Milk" shows "🥛" and the note "x2"
+    And the "List actions" button is focused and fully on screen
+
+  Scenario: Recover a long unticked list without losing my place
+    Given I have added 36 items
+    When I scroll partway down the shopping list
+    Then the "List actions" button is fully on screen
+    When I tap "List actions"
+    And I close the panel
+    Then the shopping list is at the same scroll position
+    When I tap "List actions"
+    And I tap "Clear entire list"
+    Then the list is empty
+    And Buy again is unavailable
+    And the "Undo" button is focused and fully on screen
+    When I reload List app
+    And I tap "Undo"
+    Then the shopping list is at the same scroll position
+    And "Item 1" is the first item to get
+    And no text field is focused
 
   Scenario: Correct an accidental tick without searching the completed section
     Given I have added 36 items

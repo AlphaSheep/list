@@ -21,6 +21,7 @@ export interface Purchase {
 interface ClearUndo {
   removed: { item: Item; index: number }[];
   previousPurchases: Record<string, Purchase | null>;
+  scrollTop?: number;
 }
 
 export interface Store {
@@ -106,11 +107,20 @@ export function moveItem(store: Store, id: string, destination: number): boolean
 }
 
 export function clearCompleted(store: Store, purchasedAt: number): number {
-  const removed = store.items.flatMap((item, index) => item.checked ? [{ item, index }] : []);
+  return clearItems(store, purchasedAt, false);
+}
+
+export function clearList(store: Store, purchasedAt: number): number {
+  return clearItems(store, purchasedAt, true);
+}
+
+function clearItems(store: Store, purchasedAt: number, all: boolean): number {
+  const removed = store.items.flatMap((item, index) => all || item.checked ? [{ item, index }] : []);
   if (!removed.length) return 0;
 
   const previousPurchases: ClearUndo['previousPurchases'] = {};
   for (const { item } of removed) {
+    if (!item.checked) continue;
     const key = itemKey(item.name);
     const previous = store.purchases[key];
     if (!Object.hasOwn(previousPurchases, key)) previousPurchases[key] = previous ?? null;
@@ -121,7 +131,7 @@ export function clearCompleted(store: Store, purchasedAt: number): number {
       lastPurchased: purchasedAt,
     };
   }
-  store.items = store.items.filter(item => !item.checked);
+  store.items = all ? [] : store.items.filter(item => !item.checked);
   store.undo = { removed, previousPurchases };
   return removed.length;
 }

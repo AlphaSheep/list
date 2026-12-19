@@ -119,6 +119,7 @@ button:disabled { cursor: default; opacity: .3; }
 .store-trigger [data-icon="chevron"] svg { width: 16px; height: 16px; color: var(--control); }
 .progress {
   flex: none;
+  margin-inline-start: auto;
   color: var(--control);
   font-size: .8125rem;
   font-weight: 600;
@@ -335,6 +336,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .suggestion-add svg { width: 15px; height: 15px; color: var(--control); }
 .suggestion-emoji:empty { display: none; }
 .stack-form { display: grid; gap: 15px; }
+.list-actions { display: grid; gap: 8px; }
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 .form-actions .primary { margin-left: auto; }
 .store-list { list-style: none; padding: 0; border: 1px solid var(--line); border-radius: 12px; }
