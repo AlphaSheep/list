@@ -379,6 +379,14 @@ Then('the page title and manifest both show {string}', async ({ page }, name: st
   expect(manifest.name).toBe(name);
 });
 
+Then('the install manifest leaves the navigation bar color to the device', async ({ page }) => {
+  const manifest = await page.locator('link[rel="manifest"]').evaluate(async (link: HTMLLinkElement) => {
+    const response = await fetch(link.href);
+    return response.json();
+  });
+  expect(manifest).not.toHaveProperty('theme_color');
+});
+
 Given('the offline app shell is ready', async ({ page }) => {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
 });

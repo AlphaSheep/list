@@ -57,3 +57,4 @@ Feature: The installed app works in the supermarket
     And I tap "Save changes"
     And I tap the row for "Apples"
     Then the mobile layout has readable, tappable rows and controls in both themes
+    And the install manifest leaves the navigation bar color to the device
