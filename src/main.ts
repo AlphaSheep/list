@@ -638,7 +638,7 @@ renderComposer();
 shopping.scrollTop = scrollPositions[store().id] ?? 0;
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register(new URL('sw.js', document.baseURI)).catch(error => {
+  navigator.serviceWorker.register(new URL('serviceworker.js', document.baseURI)).catch(error => {
     console.error('List could not prepare offline access.', error);
   });
 }

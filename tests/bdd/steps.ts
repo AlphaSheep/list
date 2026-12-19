@@ -1,5 +1,6 @@
 import { expect, type CDPSession, type Page } from '@playwright/test';
 import { createBdd } from 'playwright-bdd';
+import { openFirstRelease, publishUpdate } from './releases';
 
 const { Given, When, Then } = createBdd();
 
@@ -356,8 +357,38 @@ Then('the shopping list is at the same scroll position', async ({ page }) => {
   await expect.poll(() => page.getByRole('main').evaluate(element => element.scrollTop)).toBe(scrolledTo);
 });
 
+Given('I have the original List app open', async ({ page }) => {
+  await openFirstRelease(page);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+});
+
+When('a complete update is available', async ({ page }) => {
+  expect(await publishUpdate(page, 'complete')).toBe('installed');
+});
+
+When('an update is missing an app icon', async ({ page }) => {
+  expect(await publishUpdate(page, 'missing icon')).toBe('redundant');
+});
+
+Then('the page title and manifest both show {string}', async ({ page }, name: string) => {
+  expect((await page.title()).split(' · ')[0]).toBe(name);
+  const manifest = await page.locator('link[rel="manifest"]').evaluate(async (link: HTMLLinkElement) => {
+    const response = await fetch(link.href);
+    return response.json();
+  });
+  expect(manifest.name).toBe(name);
+});
+
 Given('the offline app shell is ready', async ({ page }) => {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+});
+
+Given('the host still serves an outdated copy of the app page', async ({ context }) => {
+  await context.route('**/index.html', async route => {
+    const response = await route.fetch();
+    const html = (await response.text()).replace(/\.\/assets\/[^"\s]+\.(js|css)/g, './assets/previous-release.$1');
+    await route.fulfill({ response, body: html });
+  });
 });
 
 When('I go offline and reopen List app', async ({ page, context }) => {
@@ -365,6 +396,13 @@ When('I go offline and reopen List app', async ({ page, context }) => {
   await context.setOffline(true);
   await page.goto('about:blank');
   await page.goto(url);
+});
+
+Then('the add field is at the bottom of the screen', async ({ page }) => {
+  await expect(field(page)).toBeInViewport({ ratio: 1 });
+  const dock = page.getByRole('contentinfo');
+  await expect.poll(() => dock.evaluate(footer => window.innerHeight - footer.getBoundingClientRect().bottom))
+    .toBeCloseTo(0, 0);
 });
 
 Then('the install manifest and app icons load', async ({ page }) => {

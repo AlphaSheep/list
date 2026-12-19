@@ -1,8 +1,13 @@
-const prefix = `basket:${self.registration.scope}:`;
+const scope = new URL(self.registration.scope);
+const entry = new URL('index.html', scope);
+const appShellUrl = new URL(appShell, scope).href;
+const prefix = `basket:${scope.href}:`;
 const cacheName = prefix + version;
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)));
+  // A new Cache Storage entry can still get an old manifest or icon from the HTTP cache.
+  const requests = assets.map(url => new Request(url, { cache: 'reload' }));
+  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(requests)));
 });
 
 self.addEventListener('activate', event => {
@@ -16,12 +21,11 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const { request } = event;
-  if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+  if (request.method !== 'GET' || !request.url.startsWith(scope.href)) return;
 
   const url = new URL(request.url);
-  const entry = new URL('./index.html', self.registration.scope);
-  const isAppEntry = url.pathname === entry.pathname || url.pathname === new URL(self.registration.scope).pathname;
-  const cacheKey = request.mode === 'navigate' && isAppEntry ? entry.href : request;
+  const isAppEntry = url.pathname === entry.pathname || url.pathname === scope.pathname;
+  const cacheKey = request.mode === 'navigate' && isAppEntry ? appShellUrl : request;
 
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
