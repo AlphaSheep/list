@@ -24,8 +24,10 @@ function write(storage: Storage, key: string, value: unknown): boolean {
 export function loadList(storage: Storage): ShoppingList {
   const list = read<ShoppingList>(storage, listKey);
   if (!Array.isArray(list?.stores) || !list.stores.length) return createList();
-  // Give shops saved before colour support a stable starting palette.
-  for (const [index, shop] of list.stores.entries()) shop.colorIndex ??= index;
+  for (const [index, shop] of list.stores.entries()) {
+    shop.colorIndex ??= index;
+    shop.departmentColors ??= true;
+  }
   return list;
 }
 

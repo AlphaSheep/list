@@ -30,6 +30,46 @@ Feature: Managing shops
     And I close the panel
     Then the "Groceries Downtown" list is selected
 
+  Scenario: Turn department colours off for one shop and turn them back on
+    Given I have added "Milk"
+    When I tap "List actions"
+    Then the department colours checkbox is on and fully on screen
+    And the "Clear entire list" button is fully on screen
+    When I tap the department colours checkbox
+    Then the department colours checkbox is off and focused
+    And no text field is focused
+    When I close the panel
+    Then "Milk" has no row gradient
+    And the "List actions" button is focused and fully on screen
+    When I create the shop "Market"
+    And I have added "Milk"
+    Then "Milk" has the "Dairy" row gradient
+    When I select the shop "Groceries"
+    And I reload List app
+    Then "Milk" has no row gradient
+    When I tap "List actions"
+    And I tap the department colours checkbox
+    And I close the panel
+    Then "Milk" has the "Dairy" row gradient
+    And no text field is focused
+
+  Scenario: Set up department colours before adding the first item
+    Given the list is empty
+    When I tap "List actions"
+    Then the department colours checkbox is on and fully on screen
+    And the "Clear entire list" action is unavailable
+    When I tap the department colours checkbox
+    And I close the panel
+    And I enter "Milk" and press Enter
+    Then "Milk" has no row gradient
+
+  Scenario: See department colours when reopening a shop from an earlier version
+    Given I have added "Milk"
+    And my shop was saved before department colours were available
+    Then "Milk" has the "Dairy" row gradient
+    When I tap "List actions"
+    Then the department colours checkbox is on and fully on screen
+
   Scenario: Create, rename, select, and delete independent shops
     Given I have added "Milk"
     When I create the shop "Market"

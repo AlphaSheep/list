@@ -1,4 +1,4 @@
-import { suggestEmoji } from './emoji.ts';
+import { suggestEmoji } from './item-catalog.ts';
 
 export interface ItemDetails {
   name: string;
@@ -27,6 +27,7 @@ interface ClearUndo {
 export interface Store {
   id: string;
   colorIndex: number;
+  departmentColors: boolean;
   name: string;
   items: Item[];
   purchases: Record<string, Purchase>;
@@ -43,7 +44,7 @@ export function createStore(id: string, name: string, existing: Store[] = []): S
   const used = new Set(existing.map(shop => shop.colorIndex));
   let colorIndex = 0;
   while (used.has(colorIndex)) colorIndex++;
-  return { id, colorIndex, name: name.trim(), items: [], purchases: {}, undo: null };
+  return { id, colorIndex, departmentColors: true, name: name.trim(), items: [], purchases: {}, undo: null };
 }
 
 export function createList(): ShoppingList {

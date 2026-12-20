@@ -1,5 +1,5 @@
 import { expect, type CDPSession, type Page } from '@playwright/test';
-import { createBdd } from 'playwright-bdd';
+import { createBdd, type DataTable } from 'playwright-bdd';
 import { openFirstRelease, publishUpdate } from './releases';
 
 const { Given, When, Then } = createBdd();
@@ -102,7 +102,7 @@ Then('the name field stays ready for typing', async ({ page }) => {
 });
 
 Then('no text field is focused', async ({ page }) => {
-  await expect(page.locator('input:focus, textarea:focus, [contenteditable=true]:focus')).toHaveCount(0);
+  await expect(page.locator('input:not([type=checkbox]):focus, textarea:focus, [contenteditable=true]:focus')).toHaveCount(0);
 });
 
 Then('the {string} button is fully on screen', async ({ page }, name: string) => {
@@ -251,7 +251,8 @@ Then('the quantity or note field contains {string}', async ({ page }, note: stri
 Then('{string} shows {string} and the note {string}', async ({ page }, name: string, emoji: string, note: string) => {
   await expect(item(page, name).locator('.item-emoji')).toHaveText(emoji);
   await expect(item(page, name).locator('.item-note')).toHaveText(note);
-  await expect(item(page, name)).toHaveAccessibleDescription(note);
+  const escapedNote = note.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  await expect(item(page, name)).toHaveAccessibleDescription(new RegExp(`^${escapedNote}(?: |$)`, 'u'));
 });
 
 Then('{string} shows {string} with no note', async ({ page }, name: string, emoji: string) => {
@@ -318,6 +319,61 @@ When('I select the shop {string}', async ({ page }, name: string) => {
 
 Then('the shop picker omits {string}', async ({ page }, name: string) => {
   await expect(panel(page).getByRole('button', { name, exact: true })).toHaveCount(0);
+});
+
+const departmentColors = (page: Page) => page.getByRole('dialog', { name: 'List actions' })
+  .getByRole('checkbox', { name: 'Department colours', exact: true });
+
+Then('the {string} action is unavailable', async ({ page }, name: string) => {
+  await expect(panel(page).getByRole('button', { name, exact: true })).toHaveCount(0);
+});
+
+Given('my shop was saved before department colours were available', async ({ page }) => {
+  await page.evaluate(() => {
+    const key = 'basket.list.v1';
+    const list = JSON.parse(localStorage.getItem(key)!);
+    for (const shop of list.stores) delete shop.departmentColors;
+    localStorage.setItem(key, JSON.stringify(list));
+  });
+  await page.reload();
+});
+
+Then('the department colours checkbox is on and fully on screen', async ({ page }) => {
+  await expect(departmentColors(page)).toBeChecked();
+  await expect(departmentColors(page)).toBeInViewport({ ratio: 1 });
+});
+
+When('I tap the department colours checkbox', async ({ page }) => {
+  await departmentColors(page).tap();
+});
+
+Then('the department colours checkbox is off and focused', async ({ page }) => {
+  await expect(departmentColors(page)).not.toBeChecked();
+  await expect(departmentColors(page)).toBeFocused();
+});
+
+async function departmentGradient(page: Page, name: string, department: string) {
+  const checkbox = item(page, name);
+  const row = page.getByRole('listitem').filter({ has: checkbox });
+  await expect(checkbox).toHaveAccessibleDescription(new RegExp(`(?:^| )${department}$`, 'u'));
+  await expect(row).toHaveCSS('background-image', /linear-gradient/);
+  return row.evaluate(node => getComputedStyle(node).backgroundImage);
+}
+
+Then('I can tell these departments apart by their row backgrounds:', async ({ page }, table: DataTable) => {
+  const gradients = new Set<string>();
+  for (const { Item, Department } of table.hashes()) {
+    gradients.add(await departmentGradient(page, Item, Department));
+  }
+  expect(gradients.size).toBe(table.hashes().length);
+});
+
+Then('{string} has the {string} row gradient', async ({ page }, name: string, department: string) => {
+  await departmentGradient(page, name, department);
+});
+
+Then('{string} has no row gradient', async ({ page }, name: string) => {
+  await expect(page.getByRole('listitem').filter({ has: item(page, name) })).toHaveCSS('background-image', 'none');
 });
 
 const rememberedGradient = new WeakMap<Page, string>();

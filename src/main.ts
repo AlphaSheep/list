@@ -1,5 +1,5 @@
 import './style.css';
-import { suggestEmoji as automaticEmoji } from './emoji.ts';
+import { departments, suggestDepartment, suggestEmoji as automaticEmoji } from './item-catalog.ts';
 import {
   clearCompleted, clearList, createStore, defaultEmoji, deleteStore, getSuggestions, moveItem,
   parseItemEntries, rememberEmoji, selectedStore, undoClear, type Item, type Store,
@@ -113,7 +113,7 @@ function announce(message: string) {
   announcement.textContent = message;
 }
 
-function row(item: Item, index: number, length: number): HTMLLIElement {
+function row(item: Item, index: number, length: number, departmentColors: boolean): HTMLLIElement {
   const li = element('li', 'item-row');
   li.dataset.itemId = item.id;
   const toggle = button('item-toggle', '');
@@ -139,12 +139,22 @@ function row(item: Item, index: number, length: number): HTMLLIElement {
   emoji.setAttribute('aria-hidden', 'true');
   const text = element('span', 'item-text');
   text.append(element('span', 'item-name', item.name));
+  const descriptions = [];
   if (item.note) {
     const note = element('span', 'item-note', item.note);
     note.id = `note-${item.id}`;
-    toggle.setAttribute('aria-describedby', note.id);
+    descriptions.push(note.id);
     text.append(note);
   }
+  if (departmentColors) {
+    const department = suggestDepartment(item.name);
+    li.dataset.department = department;
+    const departmentLabel = element('span', 'sr-only', departments[department]);
+    departmentLabel.id = `department-${item.id}`;
+    descriptions.push(departmentLabel.id);
+    text.append(departmentLabel);
+  }
+  if (descriptions.length) toggle.setAttribute('aria-describedby', descriptions.join(' '));
   toggle.append(check, emoji, text);
   li.append(toggle);
 
@@ -190,7 +200,7 @@ function clearItems(scope: 'all' | 'completed') {
   announce(`${count} ${kind}${count === 1 ? 'item' : 'items'} cleared`);
 }
 
-function section(items: Item[], complete: boolean): HTMLElement {
+function section(items: Item[], complete: boolean, departmentColors: boolean): HTMLElement {
   const id = complete ? 'completed' : 'to-get';
   const result = element('section', `list-section ${id}`);
   result.setAttribute('aria-labelledby', `${id}-title`);
@@ -208,7 +218,7 @@ function section(items: Item[], complete: boolean): HTMLElement {
   }
 
   const rows = element('ul', 'item-list');
-  for (const [index, item] of items.entries()) rows.append(row(item, index, items.length));
+  for (const [index, item] of items.entries()) rows.append(row(item, index, items.length, departmentColors));
   result.append(header, rows);
   if (items.length > 1) cancelDrags.push(enableReordering(rows, shopping, reorder));
   return result;
@@ -225,14 +235,13 @@ function renderList() {
   applyShopColor(appBar, current);
   get('store-name').textContent = current.name;
   progress.hidden = current.items.length === 0;
-  listActions.hidden = current.items.length === 0;
   progress.textContent = remaining.length
     ? `${remaining.length} ${remaining.length === 1 ? 'item' : 'items'} left`
     : 'All ticked off';
 
   const sections = [];
-  if (remaining.length) sections.push(section(remaining, false));
-  if (completed.length) sections.push(section(completed, true));
+  if (remaining.length) sections.push(section(remaining, false, current.departmentColors));
+  if (completed.length) sections.push(section(completed, true, current.departmentColors));
   if (!sections.length) {
     const empty = element('div', 'empty');
     const mark = element('span', 'empty-mark');
@@ -295,16 +304,30 @@ sheet.addEventListener('click', event => {
 
 listActions.addEventListener('click', () => {
   openSheet('List actions');
+  const current = store();
   const actions = element('div', 'list-actions');
-  const items = store().items;
+  const colors = element('input');
+  colors.type = 'checkbox';
+  colors.checked = current.departmentColors;
+  colors.addEventListener('change', () => {
+    current.departmentColors = colors.checked;
+    commit(recentAction);
+  });
+  const preference = element('label', 'department-preference');
+  preference.append(colors, 'Department colours');
+  actions.append(preference);
+
+  const items = current.items;
   if (items.some(item => item.checked) && items.some(item => !item.checked)) {
     const completed = button('secondary', 'Clear completed');
     completed.addEventListener('click', () => clearItems('completed'));
     actions.append(completed);
   }
-  const all = button('danger danger-filled', 'Clear entire list');
-  all.addEventListener('click', () => clearItems('all'));
-  actions.append(all);
+  if (items.length) {
+    const all = button('danger danger-filled', 'Clear entire list');
+    all.addEventListener('click', () => clearItems('all'));
+    actions.append(all);
+  }
   sheetContent.append(actions);
 });
 
@@ -565,10 +588,11 @@ function openItemEditor(item: Item) {
 
 function openStores() {
   openSheet('Shops');
+  const currentId = store().id;
   const options = element('ul', 'store-list');
   for (const candidate of list.stores) {
     const row = element('li', 'store-row');
-    const active = candidate.id === store().id;
+    const active = candidate.id === currentId;
     const select = button('store-choice', '');
     applyShopColor(select, candidate);
     const basket = element('span', 'shop-icon');

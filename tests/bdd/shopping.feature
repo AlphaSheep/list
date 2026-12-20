@@ -34,6 +34,42 @@ Feature: Shopping on a phone
     Then the items to get are "Apples, Bread"
     And the completed items are "Milk"
 
+  Scenario: Recognise departments at a glance without losing my list order
+    When I add a pasted list:
+      """
+      Milk x2
+      Beef boerewors
+      Sourdough bread
+      Naartjies
+      Washing powder
+      Tinned tomatoes
+      """
+    Then I can tell these departments apart by their row backgrounds:
+      | Item            | Department           |
+      | Milk            | Dairy                |
+      | Beef boerewors  | Butchery             |
+      | Sourdough bread | Bakery               |
+      | Naartjies       | Fresh produce        |
+      | Washing powder  | Laundry and cleaning |
+      | Tinned tomatoes | Other                |
+    And "Milk" shows "🥛" and the note "x2"
+    And the name field stays ready for typing
+    When I tap the row for "Milk"
+    And I tap "Undo"
+    Then "Milk" is the first item to get
+    And "Milk" has the "Dairy" row gradient
+    And the row for "Milk" is in view
+    And no text field is focused
+
+  Scenario: The department follows the name when I correct an item
+    Given I have added "Milk"
+    When I tap "Edit Milk"
+    And I rename the item to "Spring onions"
+    And I set the emoji to "🥛" and the note to "Two bunches"
+    And I tap "Save changes"
+    Then "Spring onions" has the "Fresh produce" row gradient
+    And "Spring onions" shows "🥛" and the note "Two bunches"
+
   Scenario: Identify groceries and household supplies at a glance after pasting
     When I add a pasted list:
       """
