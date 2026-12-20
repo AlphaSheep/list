@@ -18,6 +18,22 @@ export async function openFirstRelease(page: Page) {
 }
 
 export async function publishUpdate(page: Page, release: 'complete' | 'missing icon') {
+  const context = page.context();
+  await context.setOffline(true);
+
+  const installation = await page.evaluateHandle(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    const result = new Promise<string>(resolve => {
+      registration.addEventListener('updatefound', () => {
+        const worker = registration.installing!;
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed' || worker.state === 'redundant') resolve(worker.state);
+        });
+      }, { once: true });
+    });
+    return { result };
+  });
+
   const info = test.info();
   const index = info.outputPath('dist/index.html');
   const manifest = info.outputPath('dist/manifest.webmanifest');
@@ -28,18 +44,7 @@ export async function publishUpdate(page: Page, release: 'complete' | 'missing i
   execFileSync(process.execPath, ['scripts/build-serviceworker.mjs'], { cwd: info.outputDir });
   if (release === 'missing icon') unlinkSync(info.outputPath('dist', metadata.icons[0].src));
 
-  // Observe the actual install result before going offline, including rejected updates.
-  return page.evaluate(async () => {
-    const registration = await navigator.serviceWorker.ready;
-    const result = new Promise<string>(resolve => {
-      registration.onupdatefound = () => {
-        const worker = registration.installing!;
-        worker.onstatechange = () => {
-          if (worker.state === 'installed' || worker.state === 'redundant') resolve(worker.state);
-        };
-      };
-    });
-    await registration.update();
-    return result;
-  });
+  // Let the running app discover the release when the connection comes back.
+  await context.setOffline(false);
+  return installation.evaluate(({ result }) => result);
 }

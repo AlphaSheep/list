@@ -56,6 +56,7 @@ const saveEdit = sheet.querySelector<HTMLButtonElement>('.save-edit')!;
 const closeSheet = sheet.querySelector<HTMLButtonElement>('.close-sheet')!;
 const undoButton = get<HTMLButtonElement>('undo-clear');
 const announcement = get('announcement');
+const updateButton = get<HTMLButtonElement>('update-app');
 const list = loadList(localStorage);
 const scrollPositions = loadScrollPositions(localStorage);
 
@@ -63,6 +64,7 @@ type RecentAction = { message: string; undo: () => void; focusId: string };
 let recentAction: RecentAction | undefined;
 let buyAgainOpen = false;
 let matchSuggestions = false;
+let updateReady = false;
 const cancelDrags: (() => void)[] = [];
 let scrollTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -462,6 +464,7 @@ function submitEntries(entries: ItemDetails[], finishDetails?: (added: boolean) 
 }
 
 function renderComposer() {
+  renderUpdateButton();
   const entries = parseItemEntries(entry.value);
   addButton.hidden = entries.length === 0;
   addButton.textContent = entries.length > 1 ? `Add ${entries.length}` : 'Add';
@@ -781,8 +784,68 @@ renderList();
 renderComposer();
 shopping.scrollTop = scrollPositions[store().id] ?? 0;
 
+function renderUpdateButton() {
+  updateButton.hidden = !updateReady || entry.value !== '';
+}
+
+async function prepareOfflineAccess(workers: ServiceWorkerContainer) {
+  let controller = workers.controller;
+  let reloadAvailable = false;
+  let reloadRequested = false;
+
+  const registration = await workers.register(new URL('serviceworker.js', document.baseURI), {
+    updateViaCache: 'none',
+  });
+
+  function showAvailableUpdate() {
+    updateReady = reloadAvailable || Boolean(controller && registration.waiting);
+    renderUpdateButton();
+  }
+
+  function controllerChanged() {
+    const next = workers.controller;
+    if (controller && next && controller !== next) {
+      if (reloadRequested) {
+        window.location.reload();
+        return;
+      }
+      reloadAvailable = true;
+    }
+    controller = next;
+    showAvailableUpdate();
+  }
+
+  function watchInstallation() {
+    registration.installing?.addEventListener('statechange', showAvailableUpdate);
+  }
+
+  function checkForUpdate() {
+    if (registration.active && document.visibilityState === 'visible' && navigator.onLine) {
+      // A failed background check leaves the current offline release available.
+      void registration.update().catch(() => {});
+    }
+  }
+
+  updateButton.addEventListener('click', () => {
+    if (reloadAvailable) {
+      window.location.reload();
+    } else {
+      reloadRequested = true;
+      registration.waiting?.postMessage('activate-update');
+    }
+  });
+
+  workers.addEventListener('controllerchange', controllerChanged);
+  registration.addEventListener('updatefound', watchInstallation);
+  document.addEventListener('visibilitychange', checkForUpdate);
+  window.addEventListener('online', checkForUpdate);
+  watchInstallation();
+  controllerChanged();
+  checkForUpdate();
+}
+
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register(new URL('serviceworker.js', document.baseURI)).catch(error => {
+  prepareOfflineAccess(navigator.serviceWorker).catch(error => {
     console.error('List could not prepare offline access.', error);
   });
 }

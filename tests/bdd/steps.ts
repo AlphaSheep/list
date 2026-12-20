@@ -453,6 +453,20 @@ Given('I have the original List app open', async ({ page }) => {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
 });
 
+When('I start typing {string}', async ({ page }, name: string) => {
+  await field(page).tap();
+  await page.keyboard.insertText(name);
+});
+
+Then('the name field still contains {string} and has focus', async ({ page }, draft: string) => {
+  await expect(field(page)).toHaveValue(draft);
+  await expect(field(page)).toBeFocused();
+});
+
+When('I go offline', async ({ context }) => {
+  await context.setOffline(true);
+});
+
 When('a complete update is available', async ({ page }) => {
   expect(await publishUpdate(page, 'complete')).toBe('installed');
 });
@@ -462,12 +476,16 @@ When('an update is missing an app icon', async ({ page }) => {
 });
 
 Then('the page title and manifest both show {string}', async ({ page }, name: string) => {
-  expect((await page.title()).split(' · ')[0]).toBe(name);
+  await expect(page).toHaveTitle(`${name} · Shopping list`);
   const manifest = await page.locator('link[rel="manifest"]').evaluate(async (link: HTMLLinkElement) => {
     const response = await fetch(link.href);
     return response.json();
   });
   expect(manifest.name).toBe(name);
+});
+
+Then('the app update button is hidden', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'Update app', exact: true })).toBeHidden();
 });
 
 Then('the install manifest leaves the navigation bar color to the device', async ({ page }) => {

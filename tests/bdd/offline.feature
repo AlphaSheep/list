@@ -24,25 +24,43 @@ Feature: The installed app works in the supermarket
     Then the items to get are "Milk"
     And the add field is at the bottom of the screen
 
-  Scenario: Keep my list and past purchases when I reopen the updated app offline
+  Scenario: Finish my draft and apply a downloaded update from inside the app
     Given I have the original List app open
     And I have previously bought "Apples"
     And I have added "Milk"
-    When a complete update is available
+    When I start typing "Bread"
+    And a complete update is available
     Then the page title and manifest both show "List"
     And the items to get are "Milk"
-    When I go offline and reopen List app
+    And the name field still contains "Bread" and has focus
+    And the app update button is hidden
+    When I tap "Add item"
+    Then the "Update app" button is fully on screen
+    And the name field stays ready for typing
+    When I go offline
+    And I tap "Update app"
     Then the page title and manifest both show "List Plus"
-    And the items to get are "Milk"
+    And the items to get are "Milk, Bread"
     And no text field is focused
     When I tap "Buy again"
     Then "Apples" is suggested
+
+  Scenario: Apply an update without losing my place in a long list
+    Given I have the original List app open
+    And I have added 30 items
+    When I scroll partway down the shopping list
+    And a complete update is available
+    Then the shopping list is at the same scroll position
+    When I tap "Update app"
+    Then the page title and manifest both show "List Plus"
+    And the shopping list is at the same scroll position
 
   Scenario: Keep shopping offline if an update cannot finish
     Given I have the original List app open
     And I have added "Milk"
     When an update is missing an app icon
-    And I go offline and reopen List app
+    Then the app update button is hidden
+    When I go offline and reopen List app
     Then the page title and manifest both show "List"
     And the install manifest and app icons load
     And the items to get are "Milk"
