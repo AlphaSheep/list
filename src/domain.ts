@@ -66,12 +66,22 @@ export function deleteStore(list: ShoppingList, id: string) {
   }
 }
 
+const measuredQuantity = String.raw`\d+(?:[.,]\d+)?\s*(?:kg|g|mg|l|ml|cl|dl)`;
+const leadingMeasure = new RegExp(`^(${measuredQuantity})\\s+`, 'iu');
+const trailingMeasure = new RegExp(`\\s(${measuredQuantity})$`, 'iu');
+
+function parseItemEntry(line: string): Pick<ItemDetails, 'name' | 'note'> {
+  const condition = /\s(if\s+.+)$/isu.exec(line);
+  const item = line.slice(0, condition?.index).trimEnd();
+  const trailing = /\s(x\d+)$/u.exec(item) ?? trailingMeasure.exec(item);
+  const leading = trailing ? null : /^(\d+x)\s+/u.exec(item) ?? leadingMeasure.exec(item);
+  const name = item.slice(leading?.[0].length ?? 0, trailing?.index).trimEnd();
+  const note = [trailing?.[1] ?? leading?.[1], condition?.[1]].filter(Boolean).join(' ');
+  return { name, note };
+}
+
 export function parseItemEntries(text: string): Pick<ItemDetails, 'name' | 'note'>[] {
-  return text.split(/\r\n?|\n/u).map(line => line.trim()).filter(Boolean).map(line => {
-    const quantity = /\s(x\d+)$/u.exec(line);
-    if (!quantity) return { name: line, note: '' };
-    return { name: line.slice(0, quantity.index).trimEnd(), note: quantity[1] };
-  });
+  return text.split(/\r\n?|\n/u).map(line => line.trim()).filter(Boolean).map(parseItemEntry);
 }
 
 function normalized(name: string): string {

@@ -13,6 +13,40 @@ Feature: Shopping on a phone
     And the items to get are "Milk, Bread"
     And "Milk" shows "🥛" and the note "x2"
 
+  Scenario: Add an item with its count first and correct the count afterward
+    When I enter "2x Milk" and press Enter
+    Then "Milk" shows "🥛" and the note "2x"
+    And the row for "Milk" is in view
+    And the name field stays ready for typing
+    When I tap "Edit Milk"
+    Then the quantity or note field contains "2x"
+    When I set the emoji to "🥛" and the note to "3x"
+    And I tap "Save changes"
+    Then "Milk" shows "🥛" and the note "3x"
+
+  Scenario: Put typed weights and volumes in the item notes while I keep adding items
+    When I enter "Chicken 1kg" and press Enter
+    And I enter "Cheese 500g" and tap Add
+    And I enter "1l Milk" and press Enter
+    Then the items to get are "Chicken, Cheese, Milk"
+    And "Chicken" shows "🍗" and the note "1kg"
+    And "Cheese" shows "🧀" and the note "500g"
+    And "Milk" shows "🥛" and the note "1l"
+    And the row for "Milk" is in view
+    And the name field stays ready for typing
+
+  Scenario: Keep quantities and buying conditions from a pasted list
+    When I add a pasted list:
+      """
+      Chicken 1kg
+      Cheese if on special
+      1.5 L Milk if available
+      """
+    Then the items to get are "Chicken, Cheese, Milk"
+    And "Chicken" shows "🍗" and the note "1kg"
+    And "Cheese" shows "🧀" and the note "if on special"
+    And "Milk" shows "🥛" and the note "1.5 L if available"
+
   Scenario: Paste and tick off items in their saved order
     When I add a pasted list:
       """
@@ -126,6 +160,17 @@ Feature: Shopping on a phone
     When I set the emoji to "🐄" and the note to "500 ml"
     And I add the item from its details
     Then "Milk" shows "🐄" and the note "500 ml"
+
+  Scenario: Correct a buying condition in Item details before adding the item
+    When I type "Cheese if on special" in the entry field
+    And I tap "Item details"
+    Then no text field is focused
+    And the quantity or note field contains "if on special"
+    When I set the emoji to "🧀" and the note to "if mature cheddar is on special"
+    And I add the item from its details
+    Then "Cheese" shows "🧀" and the note "if mature cheddar is on special"
+    And the row for "Cheese" is in view
+    And the name field stays ready for typing
 
   Scenario: Save a renamed item without dismissing the keyboard
     Given I have added "Milk"

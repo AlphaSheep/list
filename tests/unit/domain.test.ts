@@ -26,6 +26,27 @@ test('separates a trailing lowercase x and digits from the item name', () => {
   ]);
 });
 
+test('separates a leading count followed by an item name', () => {
+  assert.deepEqual(parseItemEntries('2x Milk\n12x\tEggs if on special\n2x\n2xUSB cable\n2X Tea'), [
+    { name: 'Milk', note: '2x' },
+    { name: 'Eggs', note: '12x if on special' },
+    { name: '2x', note: '' },
+    { name: '2xUSB cable', note: '' },
+    { name: '2X Tea', note: '' },
+  ]);
+});
+
+test('extracts whole measurements and conditions while preserving their wording', () => {
+  assert.deepEqual(parseItemEntries('1,5 L Milk IF on special\nChicken 0.5 kg\nEggs x2 if fresh\nCheese if under 500g'), [
+    { name: 'Milk', note: '1,5 L IF on special' },
+    { name: 'Chicken', note: '0.5 kg' },
+    { name: 'Eggs', note: 'x2 if fresh' },
+    { name: 'Cheese', note: 'if under 500g' },
+  ]);
+  const names = ['500g', '1 L', 'Milk500g', '500gMilk', 'Cereal 500g box', 'Cereal 500', 'Low lift bin', 'Cheese if', 'If on special'];
+  assert.deepEqual(parseItemEntries(names.join('\n')), names.map(name => ({ name, note: '' })));
+});
+
 test('suggests whole words and prefers more specific phrases', () => {
   const list = createList();
   assert.equal(defaultEmoji(list, 'Extra orange juice'), '🧃');

@@ -40,12 +40,26 @@ Feature: Searching previous purchases
     When I type "milk" in the entry field
     Then the matching purchases in order are "Milk, Milk chocolate, Coconut milk, Mini leeks"
 
-  Scenario: Keep a typed quantity when selecting a matching purchase
+  Scenario Outline: Keep a typed count when selecting a matching purchase
     Given I have previously bought "Milk"
-    When I type "mi x4" in the entry field
+    When I type "<entry>" in the entry field
     Then "Milk" is suggested
     When I tap the suggestion "Milk"
-    Then "Milk" shows "🥛" and the note "x4"
+    Then "Milk" shows "🥛" and the note "<count>"
+    And the name field stays ready for typing
+
+    Examples:
+      | entry | count |
+      | mi x4 | x4    |
+      | 4x mi | 4x    |
+
+  Scenario: Keep the requested amount and condition when choosing a familiar purchase
+    Given I have previously bought "Milk"
+    When I type "1l mi if on special" in the entry field
+    Then "Milk" is suggested
+    When I tap the suggestion "Milk"
+    Then "Milk" shows "🥛" and the note "1l if on special"
+    And the name field stays ready for typing
 
   Scenario: Mix a familiar purchase and a new item in one typing session
     Given I have previously bought "Milk"
