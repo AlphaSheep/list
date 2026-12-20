@@ -772,15 +772,15 @@ function changeItem(
     items.splice(position, existing ? 1 : 0, placed);
     shop[list] = items;
   }
-  const restoring = source === 'deferred' && destination?.shop === current && destination.list === 'items';
-  if (sheet.open && !restoring) sheet.close();
+  const inNextTime = source === 'deferred';
+  if (sheet.open && !inNextTime) sheet.close();
   commit({
-    message, shops, focusKey: source === 'deferred' ? 'deferred' : `check-${item.id}`, scrollTop,
-    restoredItemId: restoring ? item.id : undefined,
+    message, shops, focusKey: inNextTime ? 'deferred' : `check-${item.id}`, scrollTop,
+    restoredItemId: inNextTime ? item.id : undefined,
   });
-  if (restoring) {
+  if (inNextTime) {
     const next = sourceItems[index] ?? sourceItems[index - 1];
-    renderDeferred(current, next ? `restore-${next.id}` : 'undo-restore');
+    openDeferred(current, next ? `restore-${next.id}` : 'undo-restore');
   } else {
     undoButton.focus({ preventScroll: true });
   }
@@ -831,7 +831,7 @@ function openItemActions(item: Item, source: ItemList) {
 }
 
 function openDeferred(current: Store, focusKey?: string) {
-  openSheet('Next time');
+  if (!sheet.open || !sheetContent.querySelector('.next-time-list')) openSheet('Next time');
   renderDeferred(current, focusKey);
 }
 
@@ -873,13 +873,12 @@ function shopChoice(candidate: Store) {
   return select;
 }
 
-function openMovePicker(item: Item, source: Store, timing: ItemList) {
+function openMovePicker(item: Item, source: Store, sourceList: ItemList) {
   openSheet(`Move ${item.name} to…`);
   const move = (destination: Store) => {
-    const saved = timing === 'deferred' ? ' for next time' : '';
-    transferItem(item, timing, destination, timing, `Moved ${item.name} to ${destination.name}${saved}`);
+    transferItem(item, sourceList, destination, 'items', `Moved ${item.name} to ${destination.name}`);
   };
-  if (timing === 'deferred') {
+  if (sourceList === 'deferred') {
     const back = button('quiet sheet-back', 'Back to Next time');
     back.addEventListener('click', () => openDeferred(source, `actions-${item.id}`));
     sheetContent.append(back);
@@ -895,7 +894,7 @@ function openMovePicker(item: Item, source: Store, timing: ItemList) {
   }
   const add = button('secondary new-store', 'New shop');
   add.addEventListener('click', () => openStoreEditor(undefined, {
-    back: () => openMovePicker(item, source, timing), create: move,
+    back: () => openMovePicker(item, source, sourceList), create: move,
   }));
   if (options.childElementCount) sheetContent.append(options);
   sheetContent.append(add);

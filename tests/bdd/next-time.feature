@@ -33,7 +33,7 @@ Feature: Managing items saved for next time
     When I close the panel
     Then the items to get are "Bread"
 
-  Scenario: Swipe a saved item over to the shop where I will buy it next time
+  Scenario: Swipe a Next time item onto another shop's shopping list
     Given I create the shop "Market"
     And I select the shop "Groceries"
     And I have added "Bread, Milk x2"
@@ -44,17 +44,21 @@ Feature: Managing items saved for next time
     And I swipe "Milk" to the right
     And I tap "Move to another shop"
     And I tap "Market"
+    Then the Next time panel is empty
+    And Undo is focused and fully on screen in Next time
+    When I undo in the Next time panel
+    Then the items saved for next time are "Milk"
+    And the "Add Milk back to the list" button is focused and fully on screen
+    When I tap "Actions for Milk"
+    And I tap "Move to another shop"
+    And I tap "Market"
+    Then the Next time panel is empty
+    When I close the panel
     Then the items to get are "Bread"
-    And the "Undo" button is focused and fully on screen
-    And the "Dismiss undo" button is fully on screen
     When I select the shop "Market"
     And I reload List app
-    Then the list is empty
-    When I tap "Next time (1)"
-    Then the items saved for next time are "Milk"
-    When I tap "Add Milk back to the list"
-    And I close the panel
-    Then "Milk" shows "🥛" and the note "x2"
+    Then the items to get are "Milk"
+    And "Milk" shows "🥛" and the note "x2"
 
   Scenario: Delete an item from Next time and recover an accidental swipe
     Given I have added "Bread, Milk x2"
@@ -64,13 +68,18 @@ Feature: Managing items saved for next time
     And I tap "Save for next time"
     And I tap "Next time (2)"
     And I swipe "Milk" to the left
-    Then the "Undo" button is focused and fully on screen
+    Then the items saved for next time are "Bread"
+    And the "Add Bread back to the list" button is focused and fully on screen
     And no text field is focused
-    When I tap "Undo"
-    And I tap "Next time (2)"
+    When I undo in the Next time panel
     Then the items saved for next time are "Bread, Milk"
     When I tap "Actions for Milk"
     And I tap "Delete item"
+    Then the items saved for next time are "Bread"
+    When I swipe "Bread" to the left
+    Then the Next time panel is empty
+    And Undo is focused and fully on screen in Next time
+    When I undo in the Next time panel
     And I reload List app
     And I tap "Next time (1)"
     Then the items saved for next time are "Bread"
@@ -98,7 +107,7 @@ Feature: Managing items saved for next time
     And I tap "Next time"
     Then the items saved for next time are "Milk"
 
-  Scenario: Combine saved items across shops while keeping quantities and buying conditions
+  Scenario: Combine a Next time item with an item on another shop's active list
     Given I have added "Milk 500ml"
     When I tap "Actions for Milk"
     And I tap "Save for next time"
@@ -108,8 +117,8 @@ Feature: Managing items saved for next time
     And I tap "Combine"
     Then the "Next time (1)" button is fully on screen
     When I create the shop "Market"
-    And I have added "Milk 500ml"
-    And I tap "Actions for Milk"
+    And I have added "Milk 500ml, Eggs"
+    And I tap "Actions for Eggs"
     And I tap "Save for next time"
     And I select the shop "Groceries"
     And I tap "Next time (1)"
@@ -117,9 +126,11 @@ Feature: Managing items saved for next time
     And I tap "Move to another shop"
     And I tap "Market"
     And I tap "Combine"
+    Then the Next time panel is empty
+    When I close the panel
     And I select the shop "Market"
-    And I tap "Next time (1)"
-    Then the items saved for next time are "Milk"
-    When I tap "Add Milk back to the list"
-    And I close the panel
-    Then "Milk" shows "🥛" and the note "x2 500ml + 1l if available"
+    Then the items to get are "Milk"
+    And "Milk" shows "🥛" and the note "x2 500ml + 1l if available"
+    When I tap "List actions"
+    And I tap "Next time"
+    Then the items saved for next time are "Eggs"

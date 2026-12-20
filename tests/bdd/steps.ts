@@ -237,9 +237,17 @@ Then('the Next time panel is empty', async ({ page }) => {
     .getByText('No items set aside for next time.', { exact: true })).toBeVisible();
 });
 
+const nextTimeUndo = (page: Page) => page.getByRole('dialog', { name: 'Next time', exact: true })
+  .getByRole('button', { name: 'Undo', exact: true });
+
+Then('Undo is focused and fully on screen in Next time', async ({ page }) => {
+  const undo = nextTimeUndo(page);
+  await expect(undo).toBeFocused();
+  await expect(undo).toBeInViewport({ ratio: 1 });
+});
+
 When('I undo in the Next time panel', async ({ page }) => {
-  const undo = page.getByRole('dialog', { name: 'Next time', exact: true })
-    .getByRole('button', { name: 'Undo', exact: true });
+  const undo = nextTimeUndo(page);
   await expect(undo).toBeInViewport({ ratio: 1 });
   await undo.tap();
 });
