@@ -1,4 +1,5 @@
 import { createList, type ShoppingList } from './domain.ts';
+import { migrateClearUndo } from './history.ts';
 
 const listKey = 'basket.list.v1';
 const scrollKey = 'basket.scroll.v1';
@@ -27,7 +28,9 @@ export function loadList(storage: Storage): ShoppingList {
   for (const [index, shop] of list.stores.entries()) {
     shop.colorIndex ??= index;
     shop.departmentColors ??= true;
+    shop.deferred ??= [];
   }
+  migrateClearUndo(list);
   return list;
 }
 

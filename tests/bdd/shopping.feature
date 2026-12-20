@@ -216,6 +216,7 @@ Feature: Shopping on a phone
     And I tap "Undo"
     Then the completed items are "Bread"
     And the items to get are "Apples, Milk"
+    And Undo offers "Ticked off Bread"
     When I tap the row for "Bread"
     Then the items to get are "Apples, Bread, Milk"
     When I tap "Edit Bread"
@@ -244,7 +245,7 @@ Feature: Shopping on a phone
     Then the items to get are "Apples, Milk"
     And the completed items are "Bread"
     And "Milk" shows "🥛" and the note "x2"
-    And the "List actions" button is focused and fully on screen
+    And the "Undo" button is focused and fully on screen
 
   Scenario: Recover a long unticked list without losing my place
     Given I have added 36 items

@@ -2,12 +2,14 @@ import './style.css';
 import { departments, suggestDepartment, suggestEmoji as automaticEmoji } from './item-catalog.ts';
 import {
   addQuantity, clearCompleted, clearList, createStore, defaultEmoji, deleteStore, findDuplicate, formatQuantity,
-  getSuggestions, moveItem, parseItemEntries, rememberEmoji, selectedStore, splitCount, undoClear,
-  type Item, type ItemDetails, type Store,
+  getSuggestions, moveItem, parseItemEntries, rememberEmoji, selectedStore, splitCount,
+  type Item, type ItemDetails, type Store, type UndoAction,
 } from './domain.ts';
+import { forgetDeletedShop, recordUndo, shopSnapshot, undoLast } from './history.ts';
 import { icon, type Icon } from './icons.ts';
 import { enableReordering } from './reorder.ts';
 import { loadList, loadScrollPositions, saveList, saveScrollPositions } from './storage.ts';
+import { enableItemSwipe } from './swipe.ts';
 
 function get<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -47,6 +49,7 @@ const buyAgainButton = get<HTMLButtonElement>('buy-again');
 const detailsButton = get<HTMLButtonElement>('item-details');
 const suggestionPanel = get('suggestions');
 const composer = get('composer');
+const nextTimeButton = get<HTMLButtonElement>('next-time');
 const progress = get('progress');
 const listActions = get<HTMLButtonElement>('list-actions');
 const sheet = get<HTMLDialogElement>('sheet');
@@ -60,8 +63,7 @@ const updateButton = get<HTMLButtonElement>('update-app');
 const list = loadList(localStorage);
 const scrollPositions = loadScrollPositions(localStorage);
 
-type RecentAction = { message: string; undo: () => void; focusId: string };
-let recentAction: RecentAction | undefined;
+type ItemList = 'items' | 'deferred';
 let buyAgainOpen = false;
 let matchSuggestions = false;
 let updateReady = false;
@@ -78,8 +80,12 @@ function store() {
   return selectedStore(list);
 }
 
-function commit(action?: RecentAction) {
-  recentAction = action;
+function offeredUndo() {
+  return list.undoDismissed ? undefined : list.undoHistory.at(-1);
+}
+
+function commit(action?: UndoAction) {
+  if (action) recordUndo(list, action);
   get('storage-error').hidden = saveList(localStorage, list);
   renderList();
   renderComposer();
@@ -117,28 +123,42 @@ function announce(message: string) {
   announcement.textContent = message;
 }
 
-function row(item: Item, index: number, length: number, departmentColors: boolean): HTMLLIElement {
+function row(item: Item, index: number, length: number, departmentColors: boolean, source: ItemList = 'items'): HTMLLIElement {
+  const saved = source === 'deferred';
   const li = element('li', 'item-row');
   li.dataset.itemId = item.id;
+  const controls = element('div', 'item-controls');
+  li.append(controls);
   const toggle = button('item-toggle', '');
-  toggle.setAttribute('role', 'checkbox');
-  toggle.setAttribute('aria-checked', String(item.checked));
-  toggle.setAttribute('aria-label', item.name);
-  toggle.dataset.focusKey = `check-${item.id}`;
-  toggle.addEventListener('click', () => {
-    item.checked = !item.checked;
-    const message = item.checked ? `Ticked off ${item.name}` : `Still need ${item.name}`;
-    // Keep keyboard shoppers at the next item in the same section.
-    const neighbor = li.nextElementSibling ?? li.previousElementSibling;
-    const next = neighbor?.querySelector<HTMLElement>('.item-toggle')?.dataset.focusKey;
-    const keyboard = toggle.matches(':focus-visible');
-    commit({ message, undo: () => { item.checked = !item.checked; }, focusId: item.id });
-    if (keyboard && next) content.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(next)}"]`)?.focus();
-    announce(message);
-  });
+  if (saved) {
+    toggle.setAttribute('aria-label', `Add ${item.name} back to the list`);
+    toggle.dataset.focusKey = `restore-${item.id}`;
+    toggle.addEventListener('click', () => {
+      transferItem(item, source, store(), 'items', `Added ${item.name} back to the list`);
+    });
+  } else {
+    toggle.setAttribute('role', 'checkbox');
+    toggle.setAttribute('aria-checked', String(item.checked));
+    toggle.setAttribute('aria-label', item.name);
+    toggle.dataset.focusKey = `check-${item.id}`;
+    toggle.addEventListener('click', () => {
+      const current = store();
+      const before = shopSnapshot(current);
+      const checked = !item.checked;
+      const message = checked ? `Ticked off ${item.name}` : `Still need ${item.name}`;
+      // Keep keyboard shoppers at the next item in the same section.
+      const neighbor = li.nextElementSibling ?? li.previousElementSibling;
+      const next = neighbor?.querySelector<HTMLElement>('.item-toggle')?.dataset.focusKey;
+      const keyboard = toggle.matches(':focus-visible');
+      current.items = current.items.map(entry => entry === item ? { ...item, checked } : entry);
+      commit({ message, shops: [before], focusKey: toggle.dataset.focusKey, scrollTop: shopping.scrollTop });
+      if (keyboard && next) content.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(next)}"]`)?.focus();
+      announce(message);
+    });
+  }
 
-  const check = element('span', 'checkmark');
-  check.innerHTML = icon('check');
+  const mark = element('span', saved ? 'restore-icon' : 'checkmark');
+  mark.innerHTML = icon(saved ? 'plus' : 'check');
   const emoji = element('span', 'item-emoji', item.emoji);
   emoji.setAttribute('aria-hidden', 'true');
   const text = element('span', 'item-text');
@@ -159,49 +179,64 @@ function row(item: Item, index: number, length: number, departmentColors: boolea
     text.append(departmentLabel);
   }
   if (descriptions.length) toggle.setAttribute('aria-describedby', descriptions.join(' '));
-  toggle.append(check, emoji, text);
-  li.append(toggle);
+  toggle.append(mark, emoji, text);
+  controls.append(toggle);
 
-  const edit = button('icon-button row-action', `Edit ${item.name}`, 'edit');
-  edit.dataset.focusKey = `edit-${item.id}`;
-  edit.addEventListener('click', () => openItemEditor(item));
-  li.append(edit);
+  if (!saved) {
+    const edit = button('icon-button row-action', `Edit ${item.name}`, 'edit');
+    edit.dataset.focusKey = `edit-${item.id}`;
+    edit.addEventListener('click', () => openItemEditor(item));
+    controls.append(edit);
+  }
 
-  if (length > 1) {
-    const grip = button('icon-button drag-handle', `Reorder ${item.name}`, 'grip');
-    grip.title = 'Drag to reorder';
-    grip.dataset.focusKey = `grip-${item.id}`;
-    grip.setAttribute('aria-describedby', 'drag-help');
-    grip.addEventListener('keydown', event => {
+  const actions = button('icon-button row-action', `Actions for ${item.name}`, 'more');
+  actions.dataset.focusKey = `actions-${item.id}`;
+  actions.setAttribute('aria-haspopup', 'dialog');
+  const showActions = () => {
+    actions.focus({ preventScroll: true });
+    openItemActions(item, source);
+  };
+  actions.addEventListener('click', showActions);
+  if (!saved && length > 1) {
+    actions.classList.add('drag-handle');
+    actions.title = 'Item actions. Drag to reorder.';
+    actions.setAttribute('aria-describedby', 'drag-help');
+    actions.addEventListener('keydown', event => {
       if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
       event.preventDefault();
       reorder(item.id, index + (event.key === 'ArrowUp' ? -1 : 1));
       document.activeElement?.scrollIntoView({ block: 'nearest' });
     });
-    li.append(grip);
   }
+  controls.append(actions);
+  enableItemSwipe(li, toggle, () => deleteItem(item, source), showActions);
   return li;
 }
 
 function reorder(id: string, position: number) {
-  if (!moveItem(store(), id, position)) return;
-  commit();
-  const moved = store().items.find(item => item.id === id);
+  const current = store();
+  const before = shopSnapshot(current);
+  if (!moveItem(current, id, position)) return;
+  const moved = current.items.find(item => item.id === id);
+  const message = `Reordered ${moved?.name}`;
+  commit({ message, shops: [before], focusKey: `actions-${id}` });
   announce(`${moved?.name} moved to position ${position + 1}`);
 }
 
 function clearItems(scope: 'all' | 'completed') {
   const current = store();
+  const before = { ...shopSnapshot(current), purchases: { ...current.purchases } };
+  const scrollTop = shopping.scrollTop;
+  const fromMenu = sheet.open;
   const count = scope === 'all' ? clearList(current, Date.now()) : clearCompleted(current, Date.now());
-  if (!count || !current.undo) return;
-  if (sheet.open) {
-    current.undo.scrollTop = shopping.scrollTop;
-    sheet.close();
-  }
-  commit();
-  undoButton.focus({ preventScroll: true });
+  if (!count) return;
+  current.undo = null;
+  if (fromMenu) sheet.close();
   const kind = scope === 'completed' ? 'completed ' : '';
-  announce(`${count} ${kind}${count === 1 ? 'item' : 'items'} cleared`);
+  const message = `${count} ${kind}${count === 1 ? 'item' : 'items'} cleared`;
+  commit({ message, shops: [before], scrollTop, focusKey: fromMenu ? undefined : 'clear-completed' });
+  undoButton.focus({ preventScroll: true });
+  announce(message);
 }
 
 function section(items: Item[], complete: boolean, departmentColors: boolean): HTMLElement {
@@ -216,6 +251,7 @@ function section(items: Item[], complete: boolean, departmentColors: boolean): H
   if (complete) {
     header.append(element('span', 'count', String(items.length)));
     const clear = button('quiet clear', 'Clear');
+    clear.dataset.focusKey = 'clear-completed';
     clear.setAttribute('aria-label', 'Clear completed items');
     clear.addEventListener('click', () => clearItems('completed'));
     header.append(clear);
@@ -255,10 +291,14 @@ function renderList() {
     sections.push(empty);
   }
   content.replaceChildren(...sections);
+  nextTimeButton.hidden = current.items.length > 0 || current.deferred.length === 0;
+  nextTimeButton.textContent = `Next time (${current.deferred.length})`;
 
-  const undoCount = current.undo?.removed.length ?? 0;
-  get('undo-bar').hidden = undoCount === 0 && !recentAction;
-  get('undo-message').textContent = recentAction?.message ?? `${undoCount} ${undoCount === 1 ? 'item' : 'items'} cleared`;
+  const action = offeredUndo();
+  const actionShop = action && list.stores.find(shop => shop.id === action.shops[0].id);
+  const message = action && actionShop && actionShop !== current ? `${actionShop.name} · ${action.message}` : action?.message;
+  get('undo-bar').hidden = !action;
+  get('undo-message').textContent = message ?? '';
   shopping.scrollTop = before;
   if (focused) {
     const target = content.querySelector<HTMLButtonElement>(`[data-focus-key="${CSS.escape(focused)}"]`);
@@ -266,28 +306,26 @@ function renderList() {
   }
 }
 
+function undoLatest() {
+  if (!offeredUndo()) return;
+  const action = undoLast(list)!;
+  commit();
+  if (action.shops[0].id === store().id && action.scrollTop !== undefined) shopping.scrollTop = action.scrollTop;
+  const next = get('undo-message').textContent;
+  announce(next ? `Action undone. Undo now offers ${next}.` : 'Action undone');
+  return action;
+}
+
 undoButton.addEventListener('click', () => {
-  const action = recentAction;
-  if (action) {
-    action.undo();
-    commit();
-    content.querySelector<HTMLElement>(`[data-focus-key="check-${CSS.escape(action.focusId)}"]`)?.focus({ preventScroll: true });
-    announce('Action undone');
-  } else {
-    const scrollTop = store().undo?.scrollTop;
-    const count = undoClear(store());
-    commit();
-    if (scrollTop !== undefined) {
-      shopping.scrollTop = scrollTop;
-      listActions.focus({ preventScroll: true });
-    } else {
-      content.querySelector<HTMLElement>('.clear')?.focus({ preventScroll: true });
-    }
-    announce(`${count} ${count === 1 ? 'item restored' : 'items restored'}`);
-  }
+  const action = undoLatest();
+  if (!action) return;
+  const key = action.shops[0].id === store().id && action.focusKey;
+  const target = key && document.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(key)}"]:not([hidden])`);
+  const focus = offeredUndo() ? undoButton : target || listActions;
+  focus.focus({ preventScroll: true });
 });
 get('dismiss-undo').addEventListener('click', () => {
-  if (!recentAction) store().undo = null;
+  list.undoDismissed = true;
   commit();
   storeTrigger.focus({ preventScroll: true });
 });
@@ -301,9 +339,25 @@ function openSheet(title: string) {
   else sheet.showModal();
 }
 
-closeSheet.addEventListener('click', () => sheet.close());
+function dismissSheet() {
+  const returnToListActions = nextTimeButton.hidden && sheetContent.querySelector('.next-time-list');
+  sheet.close();
+  if (returnToListActions) listActions.focus({ preventScroll: true });
+}
+
+closeSheet.addEventListener('click', dismissSheet);
+sheet.addEventListener('cancel', event => {
+  event.preventDefault();
+  dismissSheet();
+});
 sheet.addEventListener('click', event => {
-  if (event.target === sheet) sheet.close();
+  if (event.target === sheet) dismissSheet();
+});
+
+nextTimeButton.addEventListener('click', () => {
+  nextTimeButton.focus({ preventScroll: true });
+  closeSuggestions();
+  openDeferred(store());
 });
 
 listActions.addEventListener('click', () => {
@@ -315,12 +369,15 @@ listActions.addEventListener('click', () => {
   colors.checked = current.departmentColors;
   colors.addEventListener('change', () => {
     current.departmentColors = colors.checked;
-    commit(recentAction);
+    commit();
   });
   const preference = element('label', 'department-preference');
   preference.append(colors, 'Department colours');
   actions.append(preference);
 
+  const deferred = button('secondary', 'Next time');
+  deferred.addEventListener('click', () => openDeferred(current));
+  actions.append(deferred);
   const items = current.items;
   if (items.some(item => item.checked) && items.some(item => !item.checked)) {
     const completed = button('secondary', 'Clear completed');
@@ -398,15 +455,37 @@ duplicateSheet.addEventListener('click', event => {
   duplicateSheet.close();
 });
 
+function askAboutDuplicate(
+  existing: Item, incoming: string, total: string, decide: (add: boolean) => void,
+  transfer?: { current: string; total: string },
+) {
+  const emoji = get('duplicate-emoji');
+  emoji.textContent = existing.emoji;
+  emoji.hidden = !existing.emoji;
+  get('duplicate-title').textContent = existing.name;
+  const current = existing.checked ? 'already ticked off' : transfer?.current ?? 'on your list';
+  const result = existing.checked ? 'to buy' : transfer?.total ?? 'in total';
+  get('duplicate-current').textContent = choiceAmount(existing.note, current);
+  get('duplicate-total').textContent = choiceAmount(total, result);
+  const { count = 1n, details } = splitCount(incoming);
+  get('skip-duplicate-label').textContent = transfer ? 'Cancel' : 'Keep as is';
+  const addLabel = !details && count <= 9999n ? `Add ${count} more` : 'Add more';
+  get('add-duplicate-label').textContent = transfer ? 'Combine' : addLabel;
+  duplicateDecision = decide;
+  duplicateSheet.showModal();
+  duplicateSheet.scrollTop = 0;
+}
+
 function submitEntries(entries: ItemDetails[], finishDetails?: (added: boolean) => void) {
   const current = store();
+  const before = shopSnapshot(current);
+  const previousEmoji = list.emojiOverrides;
   const items = [...current.items];
-  const originals = new Map<string, Item>();
   const keepTyping = Boolean(finishDetails) || document.activeElement === entry;
   let next = 0;
   let added = 0;
   let lastChanged: Item | undefined;
-  let lastUpdated: Item | undefined;
+  let updated = false;
 
   function advance() {
     while (next < entries.length) {
@@ -420,38 +499,30 @@ function submitEntries(entries: ItemDetails[], finishDetails?: (added: boolean) 
       }
 
       const note = addQuantity(existing.note, draft.note);
-      const emoji = get('duplicate-emoji');
-      emoji.textContent = existing.emoji;
-      emoji.hidden = !existing.emoji;
-      get('duplicate-title').textContent = existing.name;
-      get('duplicate-current').textContent = choiceAmount(existing.note, existing.checked ? 'already ticked off' : 'on your list');
-      get('duplicate-total').textContent = choiceAmount(note, existing.checked ? 'to buy' : 'in total');
-      const extra = splitCount(draft.note);
-      const count = extra.count ?? 1n;
-      get('add-duplicate-label').textContent = !extra.details && count <= 9999n ? `Add ${count} more` : 'Add more';
-      duplicateDecision = add => {
+      askAboutDuplicate(existing, draft.note, note, add => {
         if (add) {
-          if (!originals.has(existing.id)) originals.set(existing.id, existing);
-          lastChanged = lastUpdated = { ...existing, note, checked: false };
-          items[items.indexOf(existing)] = lastUpdated;
+          updated = true;
+          lastChanged = { ...existing, note, checked: false };
+          items[items.indexOf(existing)] = lastChanged;
         }
         advance();
-      };
-      duplicateSheet.showModal();
-      duplicateSheet.scrollTop = 0;
+      });
       return;
     }
 
     finishDetails?.(added > 0);
     if (lastChanged) {
       current.items = items;
-      const action = lastUpdated && {
-        message: originals.size === 1 ? `${lastUpdated.name} · ${formatQuantity(lastUpdated.note)}` : 'Added more to your list',
-        undo: () => { current.items = current.items.map(item => originals.get(item.id) ?? item); },
-        focusId: lastUpdated.id,
-      };
-      const message = action?.message ?? (added === 1 ? `Added ${lastChanged.name}` : `Added ${added} items`);
-      finishEntry(message, entries.length === 1 ? lastChanged.id : undefined, action);
+      const message = entries.length === 1
+        ? `Added ${updated ? 'more ' : ''}${lastChanged.name}`
+        : updated ? 'Added to your list' : `Added ${added} ${added === 1 ? 'item' : 'items'}`;
+      finishEntry({
+        message,
+        shops: [before],
+        emojiOverrides: previousEmoji !== list.emojiOverrides ? previousEmoji : undefined,
+        focusKey: `check-${lastChanged.id}`,
+        scrollTop: shopping.scrollTop,
+      }, entries.length === 1 ? lastChanged.id : undefined);
     } else {
       entry.value = '';
       closeSuggestions();
@@ -494,8 +565,10 @@ function renderComposer() {
       const focused = document.activeElement === choice;
       const index = Array.from(choices.children).indexOf(choice);
       const item = newItem({ name: match.name, note: matching ? entries[0].note : '', emoji: match.emoji });
-      store().items.push(item);
-      finishEntry(`Added ${match.name}`, item.id);
+      const current = store();
+      const before = shopSnapshot(current);
+      current.items = [...current.items, item];
+      finishEntry({ message: `Added ${match.name}`, shops: [before], scrollTop: shopping.scrollTop }, item.id);
       if (matching) entry.focus({ preventScroll: true });
       else if (focused) {
         const next = choices.children[Math.min(index, choices.children.length - 1)] as HTMLElement | undefined;
@@ -507,7 +580,7 @@ function renderComposer() {
   }
 }
 
-function finishEntry(message: string, itemId?: string, action?: RecentAction) {
+function finishEntry(action: UndoAction, itemId?: string) {
   entry.value = '';
   matchSuggestions = false;
   commit(action);
@@ -516,7 +589,7 @@ function finishEntry(message: string, itemId?: string, action?: RecentAction) {
     row.classList.add('just-added');
     if (!buyAgainOpen) row.scrollIntoView({ block: 'nearest' });
   }
-  announce(message);
+  announce(action.message);
 }
 
 function closeSuggestions() {
@@ -659,23 +732,173 @@ function openItemEditor(item: Item) {
     event.preventDefault();
     const newName = name.value.trim();
     if (!newName) return;
-    item.name = newName;
-    item.emoji = fields.emoji.value.trim();
-    item.note = fields.note.value.trim();
-    if (emojiMode !== 'default') rememberEmoji(list, newName, emojiMode === 'automatic' ? null : item.emoji);
-    sheet.close();
-    commit();
-  });
-  remove.addEventListener('click', () => {
     const current = store();
-    const index = current.items.indexOf(item);
-    current.items.splice(index, 1);
+    const before = shopSnapshot(current);
+    const previousEmoji = list.emojiOverrides;
+    const emoji = fields.emoji.value.trim();
+    const note = fields.note.value.trim();
+    if (emojiMode !== 'default') rememberEmoji(list, newName, emojiMode === 'automatic' ? null : emoji);
     sheet.close();
-    const message = `Deleted ${item.name}`;
-    commit({ message, undo: () => { current.items.splice(index, 0, item); }, focusId: item.id });
-    undoButton.focus({ preventScroll: true });
+    if (newName === item.name && emoji === item.emoji && note === item.note && previousEmoji === list.emojiOverrides) return;
+    current.items = current.items.map(entry => entry === item ? { ...item, name: newName, emoji, note } : entry);
+    const message = `Edited ${newName}`;
+    commit({
+      message, shops: [before], focusKey: `edit-${item.id}`,
+      emojiOverrides: previousEmoji !== list.emojiOverrides ? previousEmoji : undefined,
+    });
     announce(message);
   });
+  remove.addEventListener('click', () => deleteItem(item));
+}
+
+function changeItem(
+  item: Item, source: ItemList, message: string,
+  destination?: { shop: Store; list: ItemList; note: string; existing?: Item },
+) {
+  const current = store();
+  const sourceItems = [...current[source]];
+  const index = sourceItems.indexOf(item);
+  if (index < 0) return;
+  const shops = [shopSnapshot(current)];
+  if (destination && destination.shop !== current) shops.push(shopSnapshot(destination.shop));
+  const scrollTop = shopping.scrollTop;
+  sourceItems.splice(index, 1);
+  current[source] = sourceItems;
+  if (destination) {
+    const { shop, list, note, existing } = destination;
+    const items = [...shop[list]];
+    const placed = { ...(existing ?? item), note, checked: false };
+    const position = existing ? items.indexOf(existing) : items.length;
+    items.splice(position, existing ? 1 : 0, placed);
+    shop[list] = items;
+  }
+  const restoring = source === 'deferred' && destination?.shop === current && destination.list === 'items';
+  if (sheet.open && !restoring) sheet.close();
+  commit({
+    message, shops, focusKey: source === 'deferred' ? 'deferred' : `check-${item.id}`, scrollTop,
+    restoredItemId: restoring ? item.id : undefined,
+  });
+  if (restoring) {
+    const next = sourceItems[index] ?? sourceItems[index - 1];
+    renderDeferred(current, next ? `restore-${next.id}` : 'undo-restore');
+  } else {
+    undoButton.focus({ preventScroll: true });
+  }
+  announce(message);
+}
+
+function transferItem(item: Item, source: ItemList, shop: Store, destination: ItemList, message: string) {
+  const existing = findDuplicate(shop[destination], item.name);
+  if (!existing) {
+    changeItem(item, source, message, { shop, list: destination, note: item.note });
+    return;
+  }
+  const note = item.note.split('\n+ ').reduce(addQuantity, existing.note);
+  askAboutDuplicate(existing, item.note, note, combine => {
+    if (combine) changeItem(item, source, message, { shop, list: destination, note, existing });
+  }, destination === 'deferred'
+    ? { current: 'already saved', total: 'saved in total' }
+    : { current: 'on the list', total: 'in total' });
+}
+
+function deleteItem(item: Item, source: ItemList = 'items') {
+  changeItem(item, source, `Deleted ${item.name}`);
+}
+
+function openItemActions(item: Item, source: ItemList) {
+  openSheet(item.name);
+  const current = store();
+  const actions = element('div', 'list-actions');
+  const move = button('secondary', 'Move to another shop');
+  move.addEventListener('click', () => openMovePicker(item, current, source));
+  actions.append(move);
+  if (source === 'items') {
+    const defer = button('secondary', 'Save for next time');
+    defer.addEventListener('click', () => {
+      transferItem(item, source, current, 'deferred', `${item.name} saved for next time`);
+    });
+    actions.append(defer);
+  }
+  const remove = button('danger', 'Delete item');
+  remove.addEventListener('click', () => deleteItem(item, source));
+  actions.append(remove);
+  if (source === 'deferred') {
+    const back = button('quiet sheet-back', 'Back to Next time');
+    back.addEventListener('click', () => openDeferred(current, `actions-${item.id}`));
+    sheetContent.append(back);
+  }
+  sheetContent.append(actions);
+}
+
+function openDeferred(current: Store, focusKey?: string) {
+  openSheet('Next time');
+  renderDeferred(current, focusKey);
+}
+
+function renderDeferred(current: Store, focusKey?: string) {
+  const before = sheet.scrollTop;
+  const entries = element('ul', 'item-list next-time-list');
+  for (const [index, item] of current.deferred.entries()) {
+    entries.append(row(item, index, current.deferred.length, current.departmentColors, 'deferred'));
+  }
+  sheetContent.replaceChildren(current.deferred.length
+    ? entries
+    : element('p', 'next-time-list', 'No items set aside for next time.'));
+  const action = offeredUndo();
+  const restoredItemId = action?.shops[0].id === current.id ? action.restoredItemId : undefined;
+  if (action && restoredItemId) {
+    const bar = element('div', 'undo-bar next-time-undo');
+    const message = element('span', 'undo-message', action.message);
+    message.id = 'next-time-undo-message';
+    const undo = button('quiet', 'Undo');
+    undo.dataset.focusKey = 'undo-restore';
+    undo.setAttribute('aria-describedby', message.id);
+    undo.addEventListener('click', () => {
+      undoLatest();
+      renderDeferred(current, `restore-${restoredItemId}`);
+    });
+    bar.append(message, undo);
+    sheetContent.append(bar);
+  }
+  sheet.scrollTop = before;
+  if (focusKey) sheetContent.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(focusKey)}"]`)?.focus();
+}
+
+function shopChoice(candidate: Store) {
+  const select = button('store-choice', '');
+  applyShopColor(select, candidate);
+  const basket = element('span', 'shop-icon');
+  basket.innerHTML = icon('basket');
+  select.append(basket, element('span', 'store-choice-name', candidate.name));
+  return select;
+}
+
+function openMovePicker(item: Item, source: Store, timing: ItemList) {
+  openSheet(`Move ${item.name} to…`);
+  const move = (destination: Store) => {
+    const saved = timing === 'deferred' ? ' for next time' : '';
+    transferItem(item, timing, destination, timing, `Moved ${item.name} to ${destination.name}${saved}`);
+  };
+  if (timing === 'deferred') {
+    const back = button('quiet sheet-back', 'Back to Next time');
+    back.addEventListener('click', () => openDeferred(source, `actions-${item.id}`));
+    sheetContent.append(back);
+  }
+  const options = element('ul', 'store-list');
+  for (const candidate of list.stores) {
+    if (candidate === source) continue;
+    const row = element('li', 'store-row');
+    const select = shopChoice(candidate);
+    select.addEventListener('click', () => move(candidate));
+    row.append(select);
+    options.append(row);
+  }
+  const add = button('secondary new-store', 'New shop');
+  add.addEventListener('click', () => openStoreEditor(undefined, {
+    back: () => openMovePicker(item, source, timing), create: move,
+  }));
+  if (options.childElementCount) sheetContent.append(options);
+  sheetContent.append(add);
 }
 
 function openStores() {
@@ -685,11 +908,7 @@ function openStores() {
   for (const candidate of list.stores) {
     const row = element('li', 'store-row');
     const active = candidate.id === currentId;
-    const select = button('store-choice', '');
-    applyShopColor(select, candidate);
-    const basket = element('span', 'shop-icon');
-    basket.innerHTML = icon('basket');
-    select.append(basket, element('span', 'store-choice-name', candidate.name));
+    const select = shopChoice(candidate);
     if (active) {
       select.setAttribute('aria-current', 'true');
       const mark = element('span', 'store-selected');
@@ -718,11 +937,11 @@ function openStores() {
   sheetContent.append(options, add, github);
 }
 
-function openStoreEditor(candidate?: Store) {
+function openStoreEditor(candidate?: Store, fromMove?: { back: () => void; create: (shop: Store) => void }) {
   openSheet(candidate ? 'Manage shop' : 'New shop');
   const form = element('form', 'stack-form');
   const back = button('quiet sheet-back', 'Back to shops');
-  back.addEventListener('click', openStores);
+  back.addEventListener('click', fromMove?.back ?? openStores);
   const name = element('input');
   name.value = candidate?.name ?? '';
   name.required = true;
@@ -750,6 +969,11 @@ function openStoreEditor(candidate?: Store) {
     } else {
       const previous = store();
       const created = createStore(createId(), newName, list.stores);
+      if (fromMove) {
+        list.stores.push(created);
+        fromMove.create(created);
+        return;
+      }
       sheet.close();
       changeStore(() => {
         list.stores.push(created);
@@ -768,6 +992,7 @@ function confirmStoreDeletion(candidate: Store) {
   const remove = button('danger danger-filled', 'Delete shop');
   remove.addEventListener('click', () => {
     changeStore(() => {
+      forgetDeletedShop(list, candidate.id);
       deleteStore(list, candidate.id);
       delete scrollPositions[candidate.id];
     });
@@ -776,7 +1001,7 @@ function confirmStoreDeletion(candidate: Store) {
     announce(`Deleted ${candidate.name}`);
   });
   actions.append(cancel, remove);
-  sheetContent.append(element('p', 'delete-copy', `Delete ${candidate.name} and its shopping list and purchase suggestions?`), actions);
+  sheetContent.append(element('p', 'delete-copy', `Delete ${candidate.name} and its shopping list, Next time items, and purchase suggestions?`), actions);
 }
 
 storeTrigger.addEventListener('click', openStores);

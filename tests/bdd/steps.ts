@@ -140,6 +140,28 @@ Then('the {string} button is focused and fully on screen', async ({ page }, name
   await expect(button).toBeInViewport({ ratio: 1 });
 });
 
+Then('the row for {string} is focused and fully on screen', async ({ page }, name: string) => {
+  const checkbox = item(page, name);
+  await expect(checkbox).toBeFocused();
+  await expect(checkbox).toBeInViewport({ ratio: 1 });
+});
+
+Then('the Next time reminder is hidden', async ({ page }) => {
+  await expect(page.getByRole('button', { name: /^Next time \(/u })).toBeHidden();
+});
+
+Then('the {string} reminder is directly above the add-item box', async ({ page }, name: string) => {
+  const reminder = page.getByRole('button', { name, exact: true });
+  await expect(reminder).toBeInViewport({ ratio: 1 });
+  await expect(field(page)).toBeInViewport({ ratio: 1 });
+  const [form, prompt] = await Promise.all([page.locator('#entry-form').boundingBox(), reminder.boundingBox()]);
+  expect(prompt!.x).toBeCloseTo(form!.x);
+  expect(prompt!.width).toBeCloseTo(form!.width);
+  const gap = form!.y - (prompt!.y + prompt!.height);
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThanOrEqual(12);
+});
+
 Then('the {string} list is selected', async ({ page }, name: string) => {
   await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
 });
@@ -152,7 +174,96 @@ When('I tap the row for {string}', async ({ page }, name: string) => {
   await item(page, name).getByText(name, { exact: true }).tap();
 });
 
-const grip = (page: Page, name: string) => page.getByRole('button', { name: `Reorder ${name}`, exact: true });
+When('I tick off the first {int} numbered items', async ({ page }, count: number) => {
+  for (let index = 1; index <= count; index++) await item(page, `Item ${index}`).tap();
+});
+
+When('I tap Undo {int} times', async ({ page }, count: number) => {
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  for (let index = 0; index < count; index++) {
+    await expect(undo).toBeInViewport({ ratio: 1 });
+    await undo.tap();
+  }
+});
+
+Then('Undo offers {string}', async ({ page }, message: string) => {
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveAccessibleDescription(message);
+});
+
+Then('Undo is unavailable', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeHidden();
+});
+
+const grip = (page: Page, name: string) => page.getByRole('button', { name: `Actions for ${name}`, exact: true });
+
+async function swipeItem(page: Page, name: string, distance: number, cancel = false) {
+  const deferred = page.getByRole('dialog', { name: 'Next time', exact: true });
+  const target = await deferred.isVisible()
+    ? deferred.getByRole('button', { name: `Add ${name} back to the list`, exact: true })
+    : item(page, name);
+  await target.scrollIntoViewIfNeeded();
+  const box = (await target.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let step = 1; step <= 8; step++) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove', touchPoints: [{ x: x + distance * step / 8, y }],
+      });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: cancel ? 'touchCancel' : 'touchEnd', touchPoints: [] });
+  } finally {
+    await cdp.detach();
+  }
+}
+
+When('I swipe {string} to the left', async ({ page }, name: string) => swipeItem(page, name, -104));
+When('I swipe {string} to the right', async ({ page }, name: string) => swipeItem(page, name, 104));
+When('I make a short left swipe on {string}', async ({ page }, name: string) => swipeItem(page, name, -42));
+When('I cancel a left swipe on {string}', async ({ page }, name: string) => swipeItem(page, name, -104, true));
+
+Then('the items saved for next time are {string}', async ({ page }, names: string) => {
+  await expect(page.getByRole('dialog', { name: 'Next time', exact: true }).locator('.item-name'))
+    .toHaveText(names.split(', '));
+});
+When('I press Enter on the item actions for {string}', async ({ page }, name: string) => {
+  await grip(page, name).press('Enter');
+});
+
+Then('the Next time panel is empty', async ({ page }) => {
+  await expect(page.getByRole('dialog', { name: 'Next time', exact: true })
+    .getByText('No items set aside for next time.', { exact: true })).toBeVisible();
+});
+
+When('I undo in the Next time panel', async ({ page }) => {
+  const undo = page.getByRole('dialog', { name: 'Next time', exact: true })
+    .getByRole('button', { name: 'Undo', exact: true });
+  await expect(undo).toBeInViewport({ ratio: 1 });
+  await undo.tap();
+});
+
+When('I scroll down by swiping over {string}', async ({ page }, name: string) => {
+  const box = (await item(page, name).boundingBox())!;
+  const y = box.y + box.height / 2;
+  const shopping = page.locator('#shopping');
+  const scrollTop = () => shopping.evaluate(node => node.scrollTop);
+  const before = await scrollTop();
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await moveTouch(cdp, box.x + box.width / 2, y, y - 110);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(scrollTop).toBeGreaterThan(before);
+  } finally {
+    await cdp.detach();
+  }
+});
+
+Then('all {int} items are still to get', async ({ page }, count: number) => {
+  await expect(page.getByRole('checkbox', { checked: false })).toHaveCount(count);
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
+});
 
 async function moveTouch(cdp: CDPSession, x: number, startY: number, endY: number) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: startY }] });

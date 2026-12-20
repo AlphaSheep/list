@@ -153,7 +153,8 @@ button:active:not(:disabled) { filter: brightness(.91); }
 .clear { margin-left: auto; font-size: .8125rem; color: var(--accent); }
 .list-section + .list-section { margin-top: 12px; }
 .item-list { list-style: none; padding: 0; background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); }
-.item-row { display: flex; align-items: stretch; min-width: 0; }
+.item-row { min-width: 0; }
+.item-controls { display: flex; align-items: stretch; min-width: 0; border-radius: inherit; }
 .item-row[data-department] {
   background-image: linear-gradient(100deg,
     color-mix(in srgb, var(--department-color) var(--department-strength, 24%), transparent),
@@ -179,6 +180,33 @@ button:active:not(:disabled) { filter: brightness(.91); }
   padding: 7px 3px 7px 13px;
   text-align: left;
   border-radius: inherit;
+  touch-action: pan-y pinch-zoom;
+}
+.item-row[data-swipe] { position: relative; overflow: clip; }
+.item-row[data-swipe]::before {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding-inline: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.item-row[data-swipe="delete"]::before {
+  content: 'Delete';
+  justify-content: end;
+  background: var(--danger);
+  color: var(--on-danger);
+}
+.item-row[data-swipe="actions"]::before {
+  content: 'Actions';
+  background: var(--accent-soft);
+  color: var(--control);
+}
+.item-row[data-swipe] .item-controls {
+  background-color: var(--surface);
+  background-image: inherit;
+  transform: translateX(var(--swipe-offset));
 }
 .item-toggle:focus-visible, .row-action:focus-visible, .drag-handle:focus-visible { outline-offset: -3px; }
 .checkmark {
@@ -222,6 +250,7 @@ button:active:not(:disabled) { filter: brightness(.91); }
 :is(.completed, .drag-preview-completed) .checkmark { background: var(--muted); border-color: var(--muted); color: var(--surface); }
 :is(.completed, .drag-preview-completed) .checkmark svg { opacity: 1; }
 .completed .item-list { background: transparent; box-shadow: none; }
+.restore-icon { flex: none; display: grid; place-items: center; width: 22px; color: var(--accent); }
 
 .shopping:has(.empty) { display: grid; align-items: center; }
 .empty { text-align: center; padding: 20px 8px; }
@@ -236,11 +265,13 @@ button:active:not(:disabled) { filter: brightness(.91); }
   background: var(--paper);
   padding-bottom: env(safe-area-inset-bottom);
 }
-.dock-inner { display: grid; gap: 6px; padding-block: 9px; }
+.dock-inner { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding-block: 9px; }
 .composer { position: relative; }
 .undo-bar { display: flex; align-items: center; gap: 7px; min-height: 44px; padding-left: 10px; background: var(--accent-soft); color: var(--control); border-radius: 8px; font-size: .8125rem; }
-.undo-bar > #undo-message { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.undo-message { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .undo-bar > span svg { width: 17px; height: 17px; }
+.next-time-undo { position: sticky; bottom: 0; margin-top: 8px; }
+.sheet:has(.next-time-undo) { scroll-padding-bottom: 52px; }
 .storage-error { color: var(--danger); margin-bottom: 8px; }
 
 .sheet {
@@ -263,6 +294,7 @@ button:active:not(:disabled) { filter: brightness(.91); }
 .sheet-body { padding: 12px max(14px, var(--gutter)) max(14px, env(safe-area-inset-bottom)); }
 .sheet-header { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-bottom: 8px; }
 .sheet h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.2; letter-spacing: -.025em; }
+#sheet-title { overflow-wrap: anywhere; }
 .sheet.duplicate-sheet {
   bottom: max(calc(8px + env(safe-area-inset-bottom)), var(--keyboard-inset, 0px));
   width: min(calc(100% - 20px), 390px);

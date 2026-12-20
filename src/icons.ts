@@ -4,7 +4,6 @@ const paths = {
   store: '<path d="M4 10v9h16v-9M3 10l2-5h14l2 5M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0m-11 9v-4h4v4"/>',
   chevron: '<path d="m7 10 5 5 5-5"/>',
   more: '<path stroke-width="3" d="M5 12h.01M12 12h.01M19 12h.01"/>',
-  grip: '<path stroke-width="2.8" d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
   repeat: '<path d="M3 11a8 8 0 1 1 2.5 6M3 5v6h6m3-3v4l3 2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',

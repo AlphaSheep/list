@@ -30,26 +30,38 @@ export interface Store {
   departmentColors: boolean;
   name: string;
   items: Item[];
+  deferred: Item[];
   purchases: Record<string, Purchase>;
   undo: ClearUndo | null;
+}
+
+export interface UndoAction {
+  message: string;
+  shops: { id: string; items: Item[]; deferred: Item[]; purchases?: Store['purchases'] }[];
+  emojiOverrides?: ShoppingList['emojiOverrides'];
+  focusKey?: string;
+  scrollTop?: number;
+  restoredItemId?: string;
 }
 
 export interface ShoppingList {
   selectedId: string;
   stores: Store[];
   emojiOverrides: Record<string, string | null>;
+  undoHistory: UndoAction[];
+  undoDismissed?: boolean;
 }
 
 export function createStore(id: string, name: string, existing: Store[] = []): Store {
   const used = new Set(existing.map(shop => shop.colorIndex));
   let colorIndex = 0;
   while (used.has(colorIndex)) colorIndex++;
-  return { id, colorIndex, departmentColors: true, name: name.trim(), items: [], purchases: {}, undo: null };
+  return { id, colorIndex, departmentColors: true, name: name.trim(), items: [], deferred: [], purchases: {}, undo: null };
 }
 
 export function createList(): ShoppingList {
   const store = createStore('groceries', 'Groceries');
-  return { selectedId: store.id, stores: [store], emojiOverrides: {} };
+  return { selectedId: store.id, stores: [store], emojiOverrides: {}, undoHistory: [] };
 }
 
 export function selectedStore(list: ShoppingList): Store {
@@ -138,7 +150,9 @@ export function defaultEmoji(list: ShoppingList, name: string): string {
 }
 
 export function rememberEmoji(list: ShoppingList, name: string, emoji: string | null): void {
-  list.emojiOverrides[itemKey(name)] = emoji;
+  const key = itemKey(name);
+  if (list.emojiOverrides[key] === emoji) return;
+  list.emojiOverrides = { ...list.emojiOverrides, [key]: emoji };
 }
 
 export function moveItem(store: Store, id: string, destination: number): boolean {

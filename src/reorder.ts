@@ -69,7 +69,6 @@ export function enableReordering(
       startY: event.clientY, y: event.clientY,
       offsetY: event.clientY - rect.top, height: rect.height, preview: null,
     };
-    rows.setPointerCapture(event.pointerId);
   });
 
   rows.addEventListener('pointermove', event => {
@@ -77,6 +76,7 @@ export function enableReordering(
     drag.y = event.clientY;
     if (!drag.preview) {
       if (Math.abs(drag.y - drag.startY) < 5) return;
+      rows.setPointerCapture(event.pointerId);
       const rect = drag.row.getBoundingClientRect();
       const preview = drag.row.cloneNode(true) as HTMLLIElement;
       preview.inert = true;
@@ -97,11 +97,15 @@ export function enableReordering(
   rows.addEventListener('pointerup', event => {
     if (drag?.pointerId === event.pointerId) finish(true);
   });
-  for (const type of ['pointercancel', 'lostpointercapture'] as const) {
-    rows.addEventListener(type, event => {
-      if (drag?.pointerId === event.pointerId) finish(false);
-    });
-  }
+  rows.addEventListener('pointercancel', event => {
+    if (drag?.pointerId === event.pointerId) finish(false);
+  });
+  rows.addEventListener('lostpointercapture', event => {
+    if (event.target === rows && drag?.pointerId === event.pointerId) finish(false);
+  });
+  rows.addEventListener('pointerleave', event => {
+    if (drag?.pointerId === event.pointerId && !drag.preview) finish(false);
+  });
 
   return () => finish(false);
 }

@@ -32,10 +32,11 @@
         <div class="wrap dock-inner">
           <button type="button" class="secondary" id="update-app" hidden>Update app</button>
           <div id="undo-bar" class="undo-bar" hidden>
-            <span data-icon="undo"></span><span id="undo-message"></span>
-            <button type="button" class="quiet" id="undo-clear">Undo</button>
+            <span data-icon="undo"></span><span class="undo-message" id="undo-message"></span>
+            <button type="button" class="quiet" id="undo-clear" aria-describedby="undo-message">Undo</button>
             <button type="button" class="icon-button" id="dismiss-undo" aria-label="Dismiss undo"><span data-icon="close"></span></button>
           </div>
+          <button type="button" class="secondary" id="next-time" data-focus-key="deferred" aria-haspopup="dialog" hidden></button>
           <div class="composer" id="composer">
             <section class="suggestions" id="suggestions" aria-labelledby="suggestion-title" hidden>
               <div class="suggestion-header">
