@@ -5,6 +5,7 @@ playwright-report/
 test-results/
 
 /.idea/
+/.certs/
 /.env
 /.env.*
 !/.env.example
