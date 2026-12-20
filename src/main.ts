@@ -1,8 +1,9 @@
 import './style.css';
 import { departments, suggestDepartment, suggestEmoji as automaticEmoji } from './item-catalog.ts';
 import {
-  clearCompleted, clearList, createStore, defaultEmoji, deleteStore, getSuggestions, moveItem,
-  parseItemEntries, rememberEmoji, selectedStore, undoClear, type Item, type Store,
+  addQuantity, clearCompleted, clearList, createStore, defaultEmoji, deleteStore, findDuplicate, formatQuantity,
+  getSuggestions, moveItem, parseItemEntries, rememberEmoji, selectedStore, splitCount, undoClear,
+  type Item, type ItemDetails, type Store,
 } from './domain.ts';
 import { icon, type Icon } from './icons.ts';
 import { enableReordering } from './reorder.ts';
@@ -49,6 +50,7 @@ const composer = get('composer');
 const progress = get('progress');
 const listActions = get<HTMLButtonElement>('list-actions');
 const sheet = get<HTMLDialogElement>('sheet');
+const duplicateSheet = get<HTMLDialogElement>('duplicate-sheet');
 const sheetContent = get('sheet-content');
 const saveEdit = sheet.querySelector<HTMLButtonElement>('.save-edit')!;
 const closeSheet = sheet.querySelector<HTMLButtonElement>('.close-sheet')!;
@@ -336,7 +338,7 @@ function syncViewport() {
   if (!viewport) return;
   const height = viewport.scale === 1 ? `${viewport.height}px` : '100dvh';
   document.documentElement.style.setProperty('--visible-height', height);
-  sheet.style.setProperty('--keyboard-inset', `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
+  document.documentElement.style.setProperty('--keyboard-inset', `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
 }
 window.visualViewport?.addEventListener('resize', syncViewport);
 window.visualViewport?.addEventListener('scroll', syncViewport);
@@ -367,8 +369,96 @@ function createId(): string {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function addItem(name: string, note = '', emoji = defaultEmoji(list, name)) {
-  store().items.push({ id: createId(), name, emoji, note, checked: false });
+function newItem(details: ItemDetails): Item {
+  return { ...details, id: createId(), checked: false };
+}
+
+function choiceAmount(note: string, outcome: string) {
+  const amount = formatQuantity(note);
+  const separator = /^\d+$/u.test(amount) ? ' ' : '\n';
+  return `${amount}${separator}${outcome}`;
+}
+
+let duplicateDecision: ((add: boolean) => void) | undefined;
+
+for (const [id, add] of [['skip-duplicate', false], ['add-duplicate', true]] as const) {
+  get(id).addEventListener('click', () => {
+    const decide = duplicateDecision;
+    duplicateDecision = undefined;
+    duplicateSheet.close();
+    decide?.(add);
+  });
+}
+duplicateSheet.addEventListener('cancel', () => { duplicateDecision = undefined; });
+duplicateSheet.addEventListener('click', event => {
+  if (event.target !== duplicateSheet) return;
+  duplicateDecision = undefined;
+  duplicateSheet.close();
+});
+
+function submitEntries(entries: ItemDetails[], finishDetails?: (added: boolean) => void) {
+  const current = store();
+  const items = [...current.items];
+  const originals = new Map<string, Item>();
+  const keepTyping = Boolean(finishDetails) || document.activeElement === entry;
+  let next = 0;
+  let added = 0;
+  let lastChanged: Item | undefined;
+  let lastUpdated: Item | undefined;
+
+  function advance() {
+    while (next < entries.length) {
+      const draft = entries[next++];
+      const existing = findDuplicate(items, draft.name);
+      if (!existing) {
+        lastChanged = newItem(draft);
+        items.push(lastChanged);
+        added++;
+        continue;
+      }
+
+      const note = addQuantity(existing.note, draft.note);
+      const emoji = get('duplicate-emoji');
+      emoji.textContent = existing.emoji;
+      emoji.hidden = !existing.emoji;
+      get('duplicate-title').textContent = existing.name;
+      get('duplicate-current').textContent = choiceAmount(existing.note, existing.checked ? 'already ticked off' : 'on your list');
+      get('duplicate-total').textContent = choiceAmount(note, existing.checked ? 'to buy' : 'in total');
+      const extra = splitCount(draft.note);
+      const count = extra.count ?? 1n;
+      get('add-duplicate-label').textContent = !extra.details && count <= 9999n ? `Add ${count} more` : 'Add more';
+      duplicateDecision = add => {
+        if (add) {
+          if (!originals.has(existing.id)) originals.set(existing.id, existing);
+          lastChanged = lastUpdated = { ...existing, note, checked: false };
+          items[items.indexOf(existing)] = lastUpdated;
+        }
+        advance();
+      };
+      duplicateSheet.showModal();
+      duplicateSheet.scrollTop = 0;
+      return;
+    }
+
+    finishDetails?.(added > 0);
+    if (lastChanged) {
+      current.items = items;
+      const action = lastUpdated && {
+        message: originals.size === 1 ? `${lastUpdated.name} · ${formatQuantity(lastUpdated.note)}` : 'Added more to your list',
+        undo: () => { current.items = current.items.map(item => originals.get(item.id) ?? item); },
+        focusId: lastUpdated.id,
+      };
+      const message = action?.message ?? (added === 1 ? `Added ${lastChanged.name}` : `Added ${added} items`);
+      finishEntry(message, entries.length === 1 ? lastChanged.id : undefined, action);
+    } else {
+      entry.value = '';
+      closeSuggestions();
+      announce('Kept your list as it was');
+    }
+    if (keepTyping) entry.focus({ preventScroll: true });
+  }
+
+  advance();
 }
 
 function renderComposer() {
@@ -400,8 +490,9 @@ function renderComposer() {
     choice.addEventListener('click', () => {
       const focused = document.activeElement === choice;
       const index = Array.from(choices.children).indexOf(choice);
-      addItem(match.name, matching ? entries[0].note : '', match.emoji);
-      finishEntry(`Added ${match.name}`);
+      const item = newItem({ name: match.name, note: matching ? entries[0].note : '', emoji: match.emoji });
+      store().items.push(item);
+      finishEntry(`Added ${match.name}`, item.id);
       if (matching) entry.focus({ preventScroll: true });
       else if (focused) {
         const next = choices.children[Math.min(index, choices.children.length - 1)] as HTMLElement | undefined;
@@ -413,14 +504,14 @@ function renderComposer() {
   }
 }
 
-function finishEntry(message: string, count = 1) {
+function finishEntry(message: string, itemId?: string, action?: RecentAction) {
   entry.value = '';
   matchSuggestions = false;
-  commit();
-  if (count === 1) {
-    const added = content.querySelector<HTMLElement>('.to-get .item-row:last-child');
-    added?.classList.add('just-added');
-    if (!buyAgainOpen) added?.scrollIntoView({ block: 'nearest' });
+  commit(action);
+  const row = itemId && content.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(itemId)}"]`);
+  if (row) {
+    row.classList.add('just-added');
+    if (!buyAgainOpen) row.scrollIntoView({ block: 'nearest' });
   }
   announce(message);
 }
@@ -487,10 +578,9 @@ addButton.addEventListener('pointerdown', event => {
 });
 form.addEventListener('submit', event => {
   event.preventDefault();
-  const entries = parseItemEntries(entry.value);
+  const entries = parseItemEntries(entry.value).map(draft => ({ ...draft, emoji: defaultEmoji(list, draft.name) }));
   if (!entries.length) return;
-  for (const { name, note } of entries) addItem(name, note);
-  finishEntry(entries.length === 1 ? `Added ${entries[0].name}` : `Added ${entries.length} items`, entries.length);
+  submitEntries(entries);
 });
 
 detailsButton.addEventListener('click', () => {
@@ -517,11 +607,10 @@ detailsButton.addEventListener('click', () => {
   detailForm.addEventListener('submit', event => {
     event.preventDefault();
     const emoji = fields.emoji.value.trim();
-    if (emojiMode !== 'default') rememberEmoji(list, name, emojiMode === 'automatic' ? null : emoji);
-    addItem(name, fields.note.value.trim(), emoji);
-    sheet.close();
-    finishEntry(`Added ${name}`);
-    entry.focus({ preventScroll: true });
+    submitEntries([{ name, note: fields.note.value.trim(), emoji }], added => {
+      if (added && emojiMode !== 'default') rememberEmoji(list, name, emojiMode === 'automatic' ? null : emoji);
+      sheet.close();
+    });
   });
 });
 

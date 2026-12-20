@@ -101,6 +101,31 @@ Then('the name field stays ready for typing', async ({ page }) => {
   await expect(field(page)).toBeInViewport({ ratio: 1 });
 });
 
+Then('for {string} I can choose between {string} and {string}', async ({ page }, name: string, current: string, total: string) => {
+  const choice = page.getByRole('dialog', { name, exact: true });
+  const keep = choice.getByRole('button', { name: 'Keep as is', exact: true });
+  const add = choice.getByRole('button', { name: /^Add (?:\d+ )?more$/u });
+  await expect(keep.getByText(current, { exact: true })).toBeVisible();
+  await expect(add.getByText(total, { exact: true })).toBeVisible();
+  await expect(keep).toHaveAccessibleDescription(current);
+  await expect(add).toHaveAccessibleDescription(total);
+});
+
+When('I tap the amount {string}', async ({ page }, amount: string) => {
+  await panel(page).getByText(amount, { exact: true }).tap();
+});
+
+When('I dismiss the duplicate choice with Escape', async ({ page }) => {
+  const keep = page.getByRole('button', { name: 'Keep as is', exact: true });
+  await keep.press('Escape');
+  await expect(keep).toBeHidden();
+});
+
+Then('my pasted draft is ready to edit:', async ({ page }, draft: string) => {
+  await expect(field(page)).toBeFocused();
+  await expect(field(page)).toHaveValue(draft);
+});
+
 Then('no text field is focused', async ({ page }) => {
   await expect(page.locator('input:not([type=checkbox]):focus, textarea:focus, [contenteditable=true]:focus')).toHaveCount(0);
 });

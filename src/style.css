@@ -244,9 +244,8 @@ button:active:not(:disabled) { filter: brightness(.91); }
 .storage-error { color: var(--danger); margin-bottom: 8px; }
 
 .sheet {
-  --keyboard-inset: 0px;
   position: fixed;
-  inset: auto 0 var(--keyboard-inset);
+  inset: auto 0 var(--keyboard-inset, 0px);
   width: min(100%, 550px);
   max-width: none;
   max-height: min(90dvh, calc(var(--visible-height) - 12px));
@@ -263,7 +262,29 @@ button:active:not(:disabled) { filter: brightness(.91); }
 .sheet::backdrop { background: var(--overlay); }
 .sheet-body { padding: 12px max(14px, var(--gutter)) max(14px, env(safe-area-inset-bottom)); }
 .sheet-header { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-bottom: 8px; }
-.sheet-header h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.2; letter-spacing: -.025em; }
+.sheet h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.2; letter-spacing: -.025em; }
+.sheet.duplicate-sheet {
+  bottom: max(calc(8px + env(safe-area-inset-bottom)), var(--keyboard-inset, 0px));
+  width: min(calc(100% - 20px), 390px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--lift);
+}
+.duplicate-sheet::backdrop { background: color-mix(in srgb, var(--overlay) 70%, transparent); }
+.duplicate-body { padding: 14px; overflow-wrap: anywhere; }
+.duplicate-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.duplicate-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.duplicate-actions button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 4px;
+  min-height: 64px;
+  padding: 10px 8px;
+  line-height: 1.25;
+}
+.duplicate-amount { font-size: .8125rem; font-weight: 500; white-space: pre-wrap; }
+.duplicate-actions .secondary .duplicate-amount { color: var(--muted); }
 .close-sheet { background: var(--subtle); }
 .save-edit { display: none; }
 .sheet:has(#edit-item) { scroll-padding-top: 72px; }
@@ -382,7 +403,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 }
 
 @media (min-width: 650px) and (min-height: 540px) {
-  .sheet { bottom: max(24px, var(--keyboard-inset)); border: 1px solid var(--line); border-radius: 22px; }
+  .sheet { bottom: max(24px, var(--keyboard-inset, 0px)); border: 1px solid var(--line); border-radius: 22px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

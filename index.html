@@ -68,6 +68,26 @@
         <div id="sheet-content"></div>
       </div>
     </dialog>
+    <dialog id="duplicate-sheet" class="sheet duplicate-sheet" aria-labelledby="duplicate-title">
+      <div class="sheet-body duplicate-body">
+        <header class="duplicate-header">
+          <span id="duplicate-emoji" class="item-emoji" aria-hidden="true"></span>
+          <h2 id="duplicate-title"></h2>
+        </header>
+        <div class="duplicate-actions">
+          <button type="button" class="secondary" id="skip-duplicate"
+            aria-labelledby="skip-duplicate-label" aria-describedby="duplicate-current" autofocus>
+            <span id="skip-duplicate-label">Keep as is</span>
+            <span id="duplicate-current" class="duplicate-amount"></span>
+          </button>
+          <button type="button" class="primary" id="add-duplicate"
+            aria-labelledby="add-duplicate-label" aria-describedby="duplicate-total">
+            <span id="add-duplicate-label">Add more</span>
+            <span id="duplicate-total" class="duplicate-amount"></span>
+          </button>
+        </div>
+      </div>
+    </dialog>
     <p class="sr-only" id="drag-help">Drag to reorder, or use the Up and Down arrow keys.</p>
     <div class="sr-only" id="announcement" role="status" aria-atomic="true"></div>
     <script type="module" src="/src/main.ts"></script>

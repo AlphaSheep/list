@@ -92,6 +92,47 @@ function itemKey(name: string): string {
   return `item:${normalized(name)}`;
 }
 
+export function findDuplicate(items: Item[], name: string): Item | undefined {
+  const key = itemKey(name);
+  const matches = items.filter(item => itemKey(item.name) === key);
+  return matches.find(item => !item.checked) ?? matches[0];
+}
+
+export function splitCount(note: string) {
+  const prefix = /^(?:[x×](\d+)|(\d+)[x×])(?:[ \t]+|$)/iu.exec(note);
+  return {
+    count: prefix ? BigInt(prefix[1] ?? prefix[2]) : undefined,
+    details: note.slice(prefix?.[0].length ?? 0),
+  };
+}
+
+export function addQuantity(note: string, addedNote: string): string {
+  // Keep different amounts or instructions attached to their respective counts.
+  const portions = note.split('\n+ ');
+  const added = splitCount(addedNote);
+  const index = portions.findIndex(portion => {
+    const { details } = splitCount(portion);
+    return details === added.details || (portions.length === 1 && (!details || !added.details));
+  });
+  if (index === -1) return `${note}\n+ ${addedNote || 'x1'}`;
+
+  const existing = splitCount(portions[index]);
+  const details = existing.details || added.details;
+  const count = (existing.count ?? 1n) + (added.count ?? 1n);
+  portions[index] = `x${count}${details ? ` ${details}` : ''}`;
+  return portions.join('\n+ ');
+}
+
+export function formatQuantity(note: string): string {
+  return note.split('\n+ ').map(portion => {
+    const { count, details } = splitCount(portion);
+    if (!details) return String(count ?? 1n);
+    if (count === undefined && !/^if\s/iu.test(details)) return details;
+    const separator = leadingMeasure.test(`${details} `) ? ' × ' : ' ';
+    return `${count ?? 1n}${separator}${details}`;
+  }).join('\n+ ');
+}
+
 export function defaultEmoji(list: ShoppingList, name: string): string {
   return list.emojiOverrides[itemKey(name)] ?? suggestEmoji(name);
 }
