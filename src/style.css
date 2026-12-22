@@ -165,6 +165,9 @@ button:active:not(:disabled) { filter: brightness(.91); }
 [data-department="dairy"] { --department-color: #4799e8; }
 [data-department="produce"] { --department-color: #4aa65d; }
 [data-department="cleaning"] { --department-color: #a17ae1; }
+[data-department="frozen"] { --department-color: #16b7b7; }
+[data-department="pantry"] { --department-color: #9b7344; }
+[data-department="personal"] { --department-color: #d24bad; }
 [data-department="other"] { --department-color: #8993a7; }
 .completed .item-row, .drag-preview-completed { --department-strength: 12%; }
 .item-row:first-child { border-radius: 16px 16px 0 0; }

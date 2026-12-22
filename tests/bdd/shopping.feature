@@ -79,19 +79,19 @@ Feature: Shopping on a phone
       Tinned tomatoes
       """
     Then I can tell these departments apart by their row backgrounds:
-      | Item            | Department           |
-      | Milk            | Dairy                |
-      | Beef boerewors  | Butchery             |
-      | Sourdough bread | Bakery               |
-      | Naartjies       | Fresh produce        |
-      | Washing powder  | Laundry and cleaning |
-      | Tinned tomatoes | Other                |
+      | Item             | Department           |
+      | Milk             | Dairy and eggs       |
+      | Beef boerewors   | Meat and seafood     |
+      | Sourdough bread  | Bakery               |
+      | Naartjies        | Fresh produce        |
+      | Washing powder   | Laundry and cleaning |
+      | Tinned tomatoes  | Pantry               |
     And "Milk" shows "🥛" and the note "x2"
     And the name field stays ready for typing
     When I tap the row for "Milk"
     And I tap "Undo"
     Then "Milk" is the first item to get
-    And "Milk" has the "Dairy" row gradient
+    And "Milk" has the "Dairy and eggs" row gradient
     And the row for "Milk" is in view
     And no text field is focused
 

@@ -1,161 +1,83 @@
-export const departments = {
-  butchery: 'Butchery',
-  bakery: 'Bakery',
-  dairy: 'Dairy',
-  produce: 'Fresh produce',
-  cleaning: 'Laundry and cleaning',
-  other: 'Other',
-} as const;
+import { babyPets } from './catalogue/baby-pets.ts';
+import { bakery } from './catalogue/bakery.ts';
+import { beverages } from './catalogue/beverages.ts';
+import { cleaning } from './catalogue/cleaning.ts';
+import { clothing } from './catalogue/clothing.ts';
+import { dairy } from './catalogue/dairy.ts';
+import { frozen } from './catalogue/frozen.ts';
+import { gardenHardware } from './catalogue/garden-hardware.ts';
+import { household } from './catalogue/household.ts';
+import { meat } from './catalogue/meat.ts';
+import { pantry } from './catalogue/pantry.ts';
+import { personalCare } from './catalogue/personal-care.ts';
+import { produce } from './catalogue/produce.ts';
+import { seafood } from './catalogue/seafood.ts';
+import { snacks } from './catalogue/snacks.ts';
+import { stationery } from './catalogue/stationery.ts';
+import type { Department } from './catalogue/departments.ts';
 
-type Department = keyof typeof departments;
+export { departments } from './catalogue/departments.ts';
 
-const groups: [emoji: string, names: string, department?: Department][] = [
-  ['🥛', 'milk|oat milk|soya milk|soy milk|almond milk|coconut milk|rice milk|condensed milk|evaporated milk|buttermilk|cream|creamer|amasi|maas|kefir', 'dairy'],
-  ['🧀', 'cheese|cheddar|feta|mozzarella|parmesan|gouda|halloumi|ricotta|mascarpone|brie|cream cheese', 'dairy'],
-  ['🥚', 'egg|eggs', 'dairy'],
-  ['🧈', 'butter|margarine|ghee', 'dairy'],
-  ['🥣', 'yogurt|yoghurt|yoghurts|yogurts', 'dairy'],
-  ['🥣', 'muesli|oats|oatmeal|cereal|granola|porridge'],
-  ['🥣', 'custard', 'dairy'],
-  ['🥣', 'bowls|mixing bowl|glass bowl'],
-  ['🍞', 'bread|loaf|toast|rolls|buns|sourdough|baguette|pita|ciabatta|flatbread|naan', 'bakery'],
-  ['🌯', 'tortilla|tortillas|wraps|burrito|burritos', 'bakery'],
-  ['🥐', 'croissant|croissants|pastry|pastries', 'bakery'],
-  ['🥯', 'bagel|bagels', 'bakery'],
-  ['🥞', 'pancake|pancakes|crumpets|waffles|flapjacks', 'bakery'],
-  ['🥑', 'avocado|avocados|avo|avos', 'produce'],
-  ['🥑', 'guacamole'],
-  ['🍎', 'apple|apples', 'produce'],
-  ['🍐', 'pear|pears', 'produce'],
-  ['🍌', 'banana|bananas', 'produce'],
-  ['🍊', 'orange|oranges|mandarin|mandarins|naartjie|naartjies|clementine|clementines|tangerine|tangerines|grapefruit|citrus|soft citrus', 'produce'],
-  ['🍋', 'lemon|lemons|lime|limes', 'produce'],
-  ['🍋', 'lemon juice|lime juice'],
-  ['🍓', 'strawberry|strawberries', 'produce'],
-  ['🫐', 'berry|berries|blueberry|blueberries|raspberry|raspberries|blackberry|blackberries', 'produce'],
-  ['🍇', 'grape|grapes', 'produce'],
-  ['🍇', 'raisins|sultanas'],
-  ['🍍', 'pineapple|pineapples', 'produce'],
-  ['🥭', 'mango|mangoes|mangos|papaya|pawpaw', 'produce'],
-  ['🥝', 'kiwi|kiwifruit|kiwis', 'produce'],
-  ['🍒', 'cherry|cherries', 'produce'],
-  ['🥥', 'coconut|coconuts', 'produce'],
-  ['🍉', 'watermelon|melon|spanspek|cantaloupe|fruit salad', 'produce'],
-  ['🍑', 'peach|peaches|nectarine|nectarines|plum|plums|apricot|apricots', 'produce'],
-  ['🍅', 'tomato|tomatoes|cherry tomato|cherry tomatoes', 'produce'],
-  ['🥬', 'lettuce|spinach|kale|cabbage|rocket|arugula|chard|coleslaw|pak choi|bok choy', 'produce'],
-  ['🥗', 'salad|mixed leaves', 'produce'],
-  ['🥦', 'broccoli|cauliflower|asparagus|tenderstem', 'produce'],
-  ['🥕', 'carrot|carrots|beetroot|parsnip|parsnips|turnip|turnips', 'produce'],
-  ['🥒', 'cucumber|cucumbers|courgette|courgettes|zucchini', 'produce'],
-  ['🥒', 'pickles'],
-  ['🥒', 'gherkin|gherkins|baby marrow|baby marrows', 'produce'],
-  ['🫑', 'pepper|peppers|capsicum|bell pepper', 'produce'],
-  ['🌶️', 'chilli|chillies|chili|chilies|jalapeño|jalapeños', 'produce'],
-  ['🌶️', 'paprika|peri peri'],
-  ['🥔', 'potato|potatoes|sweet potato|sweet potatoes', 'produce'],
-  ['🍠', 'yams|yam', 'produce'],
-  ['🍆', 'eggplant|eggplants|aubergine|aubergines|brinjal|brinjals', 'produce'],
-  ['🎃', 'pumpkin|butternut|squash', 'produce'],
-  ['🧅', 'onion|onions|shallots|leek|leeks|spring onions|scallions', 'produce'],
-  ['🧄', 'garlic|ginger', 'produce'],
-  ['🍄', 'mushroom|mushrooms', 'produce'],
-  ['🌽', 'corn|sweetcorn|sweet corn|mielie|mielies|maize', 'produce'],
-  ['🌽', 'mealie meal'],
-  ['🫛', 'pea|peas|green bean|green beans|edamame|mangetout|snap peas|veg|veggies|vegetables|mixed veg|mixed vegetables|stir fry veg|stirfry veg|stir fry vegetables', 'produce'],
-  ['🫘', 'bean|beans|lentils|chickpea|chickpeas|baked beans|pulses'],
-  ['🌿', 'herb|herbs|basil|parsley|coriander|cilantro|mint|rosemary|thyme|fennel|dill|oregano|sage|tarragon|bay leaves|lemongrass', 'produce'],
-  ['🌱', 'chive|chives|sprouts|microgreens', 'produce'],
-  ['🌱', 'seedling|seedlings|potting soil|seed compost'],
-  ['🍗', 'chicken|turkey|poultry|drumstick|drumsticks|sosatie|sosaties', 'butchery'],
-  ['🥩', 'beef|steak|mince|lamb|pork|chops|biltong|droëwors|dry wors|venison|mutton|brisket|ribs', 'butchery'],
-  ['🥓', 'bacon|ham|prosciutto|pancetta|salami', 'butchery'],
-  ['🌭', 'sausage|sausages|wors|boerewors|viennas|frankfurters|chorizo|chipolatas', 'butchery'],
-  ['🍔', 'burger|burgers|patty|patties', 'butchery'],
-  ['🐟', 'fish|salmon|tuna|sardines|hake|trout|cod|pilchards|anchovies|mackerel|tilapia', 'butchery'],
-  ['🍤', 'prawn|prawns|shrimp|shrimps|scampi', 'butchery'],
-  ['🦪', 'mussel|mussels|oyster|oysters|clams', 'butchery'],
-  ['🦀', 'crab|crabsticks', 'butchery'],
-  ['🍚', 'rice|quinoa|couscous|bulgur|barley|samp'],
-  ['🍝', 'pasta|spaghetti|noodles|penne|macaroni|lasagne|lasagna|fusilli|tagliatelle|gnocchi|ravioli|white sauce|cheese sauce|macaroni cheese|macaroni and cheese|mac and cheese'],
-  ['🍕', 'pizza'],
-  ['🥟', 'dumpling|dumplings|samoosa|samoosas|samosa|samosas|gyoza'],
-  ['🍲', 'soup|broth|stock cubes|chicken stock|beef stock|vegetable stock|stew'],
-  ['🫓', 'papadum|papadums|roti|rotis', 'bakery'],
-  ['🌮', 'taco|tacos|taco shells'],
-  ['🥜', 'peanut|peanuts|nuts|almonds|cashews|walnuts|pecans|pistachios|peanut butter|almond butter'],
-  ['🍿', 'popcorn|crisps|chips|tortilla chips|pretzels'],
-  ['🍫', 'chocolate|cocoa|cacao|chocolate chips|milk chocolate'],
-  ['🍪', 'cookie|cookies|biscuits|crackers|rusks|shortbread|digestives'],
-  ['🍬', 'sweets|candy|gummies|toffee|marshmallows|fruit rolls|fruit leather'],
-  ['🍦', 'ice cream|gelato|sorbet|ice lollies|popsicles'],
-  ['🍯', 'honey|syrup|jam|marmalade|golden syrup|molasses|sugar|icing sugar|sweetener'],
-  ['🫒', 'olive|olives|olive oil|cooking oil|canola oil|sunflower oil|vegetable oil|oil'],
-  ['🧂', 'salt|seasoning|spice|spices|black pepper|white pepper|peppercorns|cumin|cinnamon|turmeric|nutmeg|curry powder|masala'],
-  ['🥫', 'tinned|canned|tomato paste|passata|chopped tomatoes|tomato puree'],
-  ['🫙', 'mayo|mayonnaise|mustard|ketchup|tomato sauce|chutney|relish|pesto|vinegar|apple cider vinegar|salad dressing|soy sauce|soya sauce|fish sauce|hot sauce|tahini|jar|jars'],
-  ['🌾', 'flour|semolina|yeast|baking powder|bicarbonate of soda|baking soda|cornflour|cornstarch|bran|breadcrumbs'],
-  ['🧃', 'juice|orange juice|apple juice|smoothie|cordial|squash concentrate'],
-  ['🫖', 'tea|rooibos|teabags|matcha'],
-  ['☕', 'coffee|espresso|cappuccino|decaf|hot chocolate'],
-  ['💧', 'water|sparkling water|still water|water bottle|water bottles|ice cubes'],
-  ['🥤', 'cola|soda|fizzy drink|soft drink|soft drinks|7up|7 up|sprite|fanta|coke|pepsi|creme soda|cream soda|orange soda|lime soda|ginger beer|tonic water|soda water|lemonade|energy drink'],
-  ['🍷', 'wine|sherry'],
-  ['🍺', 'beer|cider|lager|stout'],
-  ['🥂', 'champagne|prosecco|sparkling wine'],
-  ['🍰', 'cake|cupcake|cupcakes|brownie|brownies|muffin|muffins', 'bakery'],
-  ['🍩', 'doughnut|doughnuts|donut|donuts|koeksister|koeksisters', 'bakery'],
-  ['🧴', 'shampoo|conditioner|lotion|sunscreen'],
-  ['🧴', 'detergent|fabric softener|bleach|disinfectant', 'cleaning'],
-  ['🧴', 'hand sanitiser|hand sanitizer|body lotion'],
-  ['🪥', 'toothpaste|toothbrush|toothbrushes|floss|mouthwash'],
-  ['🧼', 'soap|dish soap', 'cleaning'],
-  ['🧼', 'hand wash|body wash'],
-  ['🧼', 'washing up liquid|dishwashing liquid|dishwasher tablets|laundry pods|washing powder|laundry powder', 'cleaning'],
-  ['🧻', 'tissues|toilet paper'],
-  ['🧻', 'paper towel|paper towels', 'cleaning'],
-  ['🧻', 'toilet roll|toilet rolls'],
-  ['🧻', 'kitchen roll', 'cleaning'],
-  ['🧽', 'sponge|sponges|cleaner|scourer|scourers|cleaning wipes', 'cleaning'],
-  ['🧹', 'broom|mop|dustpan|duster', 'cleaning'],
-  ['🗑️', 'bin bags|bin liners|refuse bags|rubbish bags|trash bags', 'cleaning'],
-  ['🧤', 'gloves|oven mitts'],
-  ['🪒', 'razor|razors|shaving cream|shaving gel'],
-  ['🧷', 'nappies|diapers|baby wipes|nappy bags'],
-  ['🐾', 'pet food|dog food|cat food|cat litter|dog treats|cat treats'],
-  ['📦', 'box|boxes|carton|cartons|packing tape'],
-  ['📰', 'newspaper|newspapers|newsprint'],
-  ['🔋', 'battery|batteries'],
-  ['💡', 'light bulb|light bulbs|lightbulb|lightbulbs'],
-  ['🕯️', 'candle|candles|tea lights'],
-  ['📓', 'notebook|notebooks|notepad|notepads'],
-  ['✏️', 'pencil|pencils|stationery|eraser|erasers'],
-  ['🪴', 'potting mix|compost|fertiliser|fertilizer|bone meal|bonemeal|mulch|plant pot|plant pots|spade|spades|shovel|shovels|garden trowel'],
-  ['💐', 'flowers|bouquet|roses|tulips'],
-  ['🪵', 'firewood|kindling|charcoal|briquettes'],
-];
+const groups = [
+  produce, meat, seafood, bakery, dairy, frozen, pantry, snacks, beverages, cleaning,
+  personalCare, clothing, household, stationery, gardenHardware, babyPets,
+].flat();
 
 function normalizeWords(text: string): string {
-  return text.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  return text.normalize('NFKD').toLowerCase()
+    .replace(/\p{M}/gu, '')
+    .replace(/(?<=\p{L})['’‘ʼ](?=\p{L})/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
 }
 
-const keywords = groups.flatMap(([emoji, names, department]) =>
-  names.split('|').map(name => {
+interface Keyword {
+  emoji: string;
+  department: Department;
+  exactOnly: boolean;
+}
+
+const keywords = new Map<string, Keyword>();
+for (const [emoji, names, department = 'other', match] of groups) {
+  const exactOnly = match === 'exact';
+  for (const name of names.split('|')) {
     const phrase = normalizeWords(name);
-    return { phrase, emoji, department, wordCount: phrase.split(' ').length };
-  }),
-).sort((a, b) => b.wordCount - a.wordCount || b.phrase.length - a.phrase.length);
-
-function matchKeyword(words: string) {
-  return keywords.find(({ phrase }) => words.includes(` ${phrase} `));
+    if (!phrase) throw new Error('Empty item catalogue alias');
+    const existing = keywords.get(phrase);
+    if (existing && (existing.emoji !== emoji || existing.department !== department || existing.exactOnly !== exactOnly)) {
+      throw new Error(`Conflicting item catalogue alias: ${phrase}`);
+    }
+    keywords.set(phrase, { emoji, department, exactOnly });
+  }
 }
+
+// Use lexical order for equal-specificity phrases so moving groups between modules cannot change a match.
+const phrases = Array.from(keywords)
+  .filter(([, keyword]) => !keyword.exactOnly)
+  .map(([phrase, keyword]) => ({ phrase: ` ${phrase} `, wordCount: phrase.split(' ').length, keyword }))
+  .sort((a, b) => b.wordCount - a.wordCount || b.phrase.length - a.phrase.length
+    || (a.phrase < b.phrase ? -1 : a.phrase > b.phrase ? 1 : 0));
+
+function matchKeyword(name: string) {
+  const normalized = normalizeWords(name);
+  const words = ` ${normalized} `;
+  const keyword = keywords.get(normalized)
+    ?? (normalized.includes(' ') ? phrases.find(({ phrase }) => words.includes(phrase))?.keyword : undefined);
+  return { keyword, words };
+}
+
+const foodDepartments = new Set<Department>(['produce', 'butchery', 'bakery', 'dairy', 'pantry', 'frozen']);
 
 export function suggestEmoji(name: string): string {
-  return matchKeyword(` ${normalizeWords(name)} `)?.emoji ?? '';
+  return matchKeyword(name).keyword?.emoji ?? '';
 }
 
 export function suggestDepartment(name: string): Department {
-  const words = ` ${normalizeWords(name)} `;
-  if (/ (?:canned|tinned|frozen|dried) /u.test(words)) return 'other';
-  return matchKeyword(words)?.department ?? 'other';
+  const { keyword, words } = matchKeyword(name);
+  const department = keyword?.department ?? 'other';
+  if (!foodDepartments.has(department)) return department;
+  if (department === 'frozen' || / frozen /u.test(words)) return 'frozen';
+  if (/ (?:canned|tinned|pickled|dried|sundried|dehydrated|powdered) /u.test(words)) return 'pantry';
+  if (department === 'dairy' && / (?:long life|longlife|uht|shelf stable) /u.test(words)) return 'pantry';
+  return department;
 }

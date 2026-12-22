@@ -43,14 +43,14 @@ Feature: Managing shops
     And the "List actions" button is focused and fully on screen
     When I create the shop "Market"
     And I have added "Milk"
-    Then "Milk" has the "Dairy" row gradient
+    Then "Milk" has the "Dairy and eggs" row gradient
     When I select the shop "Groceries"
     And I reload List app
     Then "Milk" has no row gradient
     When I tap "List actions"
     And I tap the department colours checkbox
     And I close the panel
-    Then "Milk" has the "Dairy" row gradient
+    Then "Milk" has the "Dairy and eggs" row gradient
     And no text field is focused
 
   Scenario: Set up department colours before adding the first item
@@ -66,7 +66,7 @@ Feature: Managing shops
   Scenario: See department colours when reopening a shop from an earlier version
     Given I have added "Milk"
     And my shop was saved before department colours were available
-    Then "Milk" has the "Dairy" row gradient
+    Then "Milk" has the "Dairy and eggs" row gradient
     When I tap "List actions"
     Then the department colours checkbox is on and fully on screen
 
