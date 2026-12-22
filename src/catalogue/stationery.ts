@@ -18,8 +18,8 @@ export const stationery: CatalogueGroup[] = [
   ['📓',
     'notebook|notebooks|note book|note books|notepad|notepads|note pad|note pads|exercise book|exercise books|' +
     'school books|writing book|writing books|exam pad|exam pads|exam paper|exam papers|sketchbook|sketchbooks|' +
-    'revision cards|index cards'],
-  ['📚', 'book|books|cookbook|cookbooks'],
+    'revision cards|index cards|drawing pad|diary|planner'],
+  ['📚', 'book|books|cookbook|cookbooks|bookmarks|book covering|plastic book covers'],
   ['🖍️', 'colouring book|colouring books|coloring book|coloring books'],
   ['📁',
     'flip file|flip files|flipfile|flipfiles|lever arch file|lever arch files|ring binder|ring binders|folder|folders|' +
@@ -27,25 +27,32 @@ export const stationery: CatalogueGroup[] = [
   ['📁', 'file|files', 'other', 'exact'],
   ['📄',
     'printer paper|A4 paper|copier paper|cardboard|card stock|cardstock|coloured paper|colored paper|poster board|' +
-    'construction paper|refill pad|refill pads|sticky notes|Post-it notes|origami paper'],
+    'construction paper|refill pad|refill pads|sticky notes|Post-it notes|origami paper|brown paper|contact paper|tissue paper|' +
+    'laminating pouches|lamination sheets'],
   ['📄', 'paper', 'other', 'exact'],
+  ['🗓️', 'calendar'],
+  ['🖍️', 'whiteboard|white board|blackboard|chalkboard'],
   ['✉️', 'envelope|envelopes'],
   ['🏷️', 'labels|name label|name labels|sticker|stickers|address labels'],
   ['📎',
     'glue|glue stick|glue sticks|craft glue|wood glue|Sellotape|sticky tape|clear tape|adhesive tape|Scotch tape|' +
-    'Prestik|Prestick|Blu Tack|Blutack|adhesive putty|Pritt|Bostik glue|double sided tape'],
+    'Prestik|Prestick|Blu Tack|Blutack|adhesive putty|Pritt|Bostik glue|double sided tape|poster tack|glitter glue'],
   ['✂️', 'scissors|hole punch'],
-  ['📎', 'stapler|staplers|staples|paperclip|paperclips|paper clip|paper clips'],
+  ['📎', 'stapler|staplers|staples|paperclip|paperclips|paper clip|paper clips|staple remover|split pins|paper fasteners'],
   ['📌', 'drawing pin|drawing pins|thumbtacks'],
   ['📝', 'correction fluid|correction tape|Tipp-Ex|Tippex|Liquid Paper'],
-  ['🖨️', 'printer ink|printer cartridge|printer cartridges|ink cartridge|ink cartridges|toner|toner cartridge|toner cartridges'],
+  ['🖨️', 'printer|printer ink|printer cartridge|printer cartridges|ink cartridge|ink cartridges|toner|toner cartridge|toner cartridges'],
   ['🧶', 'wool|yarn|knitting needle|knitting needles|crochet hook|crochet hooks|crochet yarn'],
   ['🧵',
-    'thread|sewing needle|sewing needles|fabric|felt|sewing kit|sewing kits|beads|buttons|zip|zips|zipper|zippers|' +
+    'thread|sewing needle|sewing needles|fabric|felt|sewing kit|sewing kits|beads|buttons|rubber bands|elastic bands|zip|zips|zipper|zippers|' +
     'elastic|ribbon|ribbons|embroidery floss|embroidery thread|safety pin|safety pins'],
   ['🎨',
     'watercolour|watercolours|watercolor|watercolors|acrylic paint|poster paint|craft paint|face paint|finger paint|' +
     'craft foam'],
   ['🖌️', 'artist brushes|paintbrush|paintbrushes|paint brush|paint brushes'],
   ['🎨', 'Play-Doh|Playdoh|play dough|playdough|modelling clay|modeling clay'],
+  ['🎨', 'paint palette'],
+  ['✂️',
+    'glitter|pipe cleaners|googly eyes|pom poms|craft sticks|popsicle sticks|ice cream sticks|foam sheets'],
+  ['🧲', 'magnetic tape|magnets'],
 ];

@@ -79,20 +79,48 @@ Feature: Shopping on a phone
       Tinned tomatoes
       """
     Then I can tell these departments apart by their row backgrounds:
-      | Item             | Department           |
-      | Milk             | Dairy and eggs       |
-      | Beef boerewors   | Meat and seafood     |
-      | Sourdough bread  | Bakery               |
-      | Naartjies        | Fresh produce        |
-      | Washing powder   | Laundry and cleaning |
-      | Tinned tomatoes  | Pantry               |
+      | Item             | Department             |
+      | Milk             | Dairy and chilled food |
+      | Beef boerewors   | Meat and seafood       |
+      | Sourdough bread  | Bakery                 |
+      | Naartjies        | Fresh produce          |
+      | Washing powder   | Laundry and cleaning   |
+      | Tinned tomatoes  | Pantry                 |
     And "Milk" shows "🥛" and the note "x2"
     And the name field stays ready for typing
     When I tap the row for "Milk"
     And I tap "Undo"
     Then "Milk" is the first item to get
-    And "Milk" has the "Dairy and eggs" row gradient
+    And "Milk" has the "Dairy and chilled food" row gradient
     And the row for "Milk" is in view
+    And no text field is focused
+
+  Scenario: Keep my wording and recognise the products in a pasted list
+    When I add a pasted list:
+      """
+      Strawberry jam
+      Coconut yoghurt x2
+      Frozen meat-free nuggets
+      Coconut cream shampoo
+      Coffee filters
+      Omo Auto liquid
+      """
+    Then the items to get are "Strawberry jam, Coconut yoghurt, Frozen meat-free nuggets, Coconut cream shampoo, Coffee filters, Omo Auto liquid"
+    And I can tell these departments apart by their row backgrounds:
+      | Item                     | Department             |
+      | Strawberry jam           | Pantry                 |
+      | Coconut yoghurt          | Dairy and chilled food |
+      | Frozen meat-free nuggets | Frozen food            |
+      | Coconut cream shampoo    | Personal care          |
+      | Coffee filters           | Other                  |
+      | Omo Auto liquid          | Laundry and cleaning   |
+    And "Coconut yoghurt" shows "🥣" and the note "x2"
+    And the row for "Omo Auto liquid" is in view
+    And the name field stays ready for typing
+    When I tap the row for "Omo Auto liquid"
+    And I tap "Undo"
+    Then "Omo Auto liquid" has the "Laundry and cleaning" row gradient
+    And the row for "Omo Auto liquid" is in view
     And no text field is focused
 
   Scenario: The department follows the name when I correct an item

@@ -69,7 +69,7 @@ export const produce: CatalogueGroup[] = [
     'groente|ertjies', 'produce'],
   ['🌿',
     'herb|herbs|basil|parsley|coriander|cilantro|mint|rosemary|thyme|fennel|dill|oregano|sage|tarragon|lemongrass|' +
-    'lemon grass|celery|fresh herbs', 'produce'],
+    'lemon grass|celery|fresh herbs|curry leaves', 'produce'],
   ['🌱', 'chive|chives|sprouts|microgreens|bean sprouts|alfalfa sprouts', 'produce'],
   ['🍎', 'Pink Lady', 'produce', 'exact'],
   ['🍇', 'fresh fruit|fruit', 'produce'],

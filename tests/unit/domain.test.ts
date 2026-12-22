@@ -57,7 +57,8 @@ test('suggests whole words and prefers more specific phrases', () => {
   assert.equal(defaultEmoji(list, 'Lemon salad dressing'), '🫙');
   assert.equal(defaultEmoji(list, 'Applewood'), '');
   assert.equal(defaultEmoji(list, 'Notebook stand'), '📓');
-  assert.equal(defaultEmoji(list, 'Umbrella'), '');
+  assert.equal(defaultEmoji(list, 'Umbrella'), '☂️');
+  assert.equal(defaultEmoji(list, 'Umbrellabird'), '');
 });
 
 test('suggests emojis for regional names, abbreviations and household shopping', () => {

@@ -3,7 +3,8 @@ import type { CatalogueGroup } from './types.ts';
 export const meat: CatalogueGroup[] = [
   ['🍗',
     'chicken|poultry|drumstick|drumsticks|sosatie|sosaties|quail|guinea fowl|chicken wings|chicken thighs|' +
-    'chicken livers|giblets|gizzard|gizzards|hoender|hoenderlewers', 'butchery'],
+    'chicken livers|giblets|gizzard|gizzards|hoender|hoenderlewers|chicken feet|chicken necks|chicken walkie talkies|' +
+    'walkie talkies chicken', 'butchery'],
   ['🦆', 'duck|duck breast', 'butchery'],
   ['🦃', 'turkey|turkey wings|ground turkey|kalkoen', 'butchery'],
   ['🥩',
@@ -13,10 +14,10 @@ export const meat: CatalogueGroup[] = [
     'pork fillet|beef chuck|chuck steak|escalope|escalopes|schnitzel|schnitzels|espetada|espetadas|offal|tripe|liver|' +
     'beef kidneys|lamb kidneys|ox kidney|skilpadjies|kebab|kebabs|kofta|koftas|meatball|meatballs|frikkadel|frikkadels|' +
     'braai pack|meat pack|veal|ground beef|ground pork|maalvleis|steak mince|vleis|beesvleis|skaapvleis|' +
-    'varkvleis', 'butchery'],
+    "varkvleis|mogodu|ox tongue|cow heels|pig's trotters|pork trotters", 'butchery'],
   ['🥓',
     'bacon|ham|ham steak|prosciutto|pancetta|salami|polony|palony|luncheon meat|gammon|kassler|kasseler|Eisbein|spek|' +
-    'pastrami|corned beef|corned meat', 'butchery'],
+    'pastrami|corned beef|corned meat|pork rashers', 'butchery'],
   ['🌭',
     'sausage|sausages|wors|boerewors|vienna sausage|vienna sausages|viennas|frankfurter|frankfurters|chorizo|chipolata|' +
     'chipolatas|cervelat|Russians|Russian sausage|Russian sausages|cheese Russian|cheese Russians|cheese griller|' +
@@ -25,8 +26,8 @@ export const meat: CatalogueGroup[] = [
   ['🍔', 'burger|burgers|patty|patties|burger patty|burger patties|boerewors patty|boerewors patties', 'butchery'],
   ['🥩',
     'biltong|droëwors|droë wors|dry wors|drywors|stokkies|chilli bites|chili bites|snapsticks|snap sticks|beef jerky|' +
-    'jerky', 'pantry'],
+    'jerky|biltong powder|biltong spread', 'pantry'],
   ['🍗', 'wings|thighs', 'butchery', 'exact'],
   ['🥓', 'hock', 'butchery', 'exact'],
-  ['🌭', 'grillers', 'butchery', 'exact'],
+  ['🌭', 'grillers|Vienna', 'butchery', 'exact'],
 ];

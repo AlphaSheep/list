@@ -1,6 +1,7 @@
 import { babyPets } from './catalogue/baby-pets.ts';
 import { bakery } from './catalogue/bakery.ts';
 import { beverages } from './catalogue/beverages.ts';
+import { chilled } from './catalogue/chilled.ts';
 import { cleaning } from './catalogue/cleaning.ts';
 import { clothing } from './catalogue/clothing.ts';
 import { dairy } from './catalogue/dairy.ts';
@@ -19,7 +20,7 @@ import type { Department } from './catalogue/departments.ts';
 export { departments } from './catalogue/departments.ts';
 
 const groups = [
-  produce, meat, seafood, bakery, dairy, frozen, pantry, snacks, beverages, cleaning,
+  produce, meat, seafood, bakery, dairy, chilled, frozen, pantry, snacks, beverages, cleaning,
   personalCare, clothing, household, stationery, gardenHardware, babyPets,
 ].flat();
 
@@ -58,11 +59,32 @@ const phrases = Array.from(keywords)
   .sort((a, b) => b.wordCount - a.wordCount || b.phrase.length - a.phrase.length
     || (a.phrase < b.phrase ? -1 : a.phrase > b.phrase ? 1 : 0));
 
+const frozenQualifier = / frozen /u;
+const pantryQualifier = / (?:canned|tinned|pickled|dried|sundried|dehydrated|powdered|long life|longlife|uht|shelf stable) /u;
+const storageSuffix = new RegExp(`(?:${frozenQualifier.source}|${pantryQualifier.source})$`, 'u');
+const productHead = / (?:jam|yoghurts?|yogurts?|milk|tea|shampoo|crisps|vinegar|stock|sauce|juices?|flour) $/u;
+const meatAlternativeQualifier = / (?:meat free|plant based|vegan|vegetarian|quorn|frys|beyond meat|impossible foods) /u;
+const meatAlternativeHead = / (mince|burgers?|patty|patties|sausages?|nuggets?|schnitzels?) $/u;
+
+function matchCompound(words: string): Keyword | undefined {
+  // Keep storage qualifiers for department selection, but look for the product before a trailing qualifier.
+  const product = words.replace(storageSuffix, ' ');
+  const meatAlternative = meatAlternativeQualifier.test(product);
+  const alternativeHead = meatAlternative && meatAlternativeHead.exec(product);
+  if (alternativeHead) return keywords.get(`meat free ${alternativeHead[1]}`);
+  const petTreat = / (dog|cat|pet) .+ (treats?) $/u.exec(product);
+  if (petTreat) return keywords.get(`${petTreat[1]} ${petTreat[2]}`);
+  // Prefer a known product ending for these families, including specific phrases such as coconut milk.
+  if (productHead.test(product)) return phrases.find(({ phrase }) => product.endsWith(phrase))?.keyword;
+  const keyword = phrases.find(({ phrase }) => words.includes(phrase))?.keyword;
+  if (meatAlternative && keyword?.department === 'butchery') return keywords.get('meat free');
+  return keyword;
+}
+
 function matchKeyword(name: string) {
   const normalized = normalizeWords(name);
   const words = ` ${normalized} `;
-  const keyword = keywords.get(normalized)
-    ?? (normalized.includes(' ') ? phrases.find(({ phrase }) => words.includes(phrase))?.keyword : undefined);
+  const keyword = keywords.get(normalized) ?? (normalized.includes(' ') ? matchCompound(words) : undefined);
   return { keyword, words };
 }
 
@@ -76,8 +98,7 @@ export function suggestDepartment(name: string): Department {
   const { keyword, words } = matchKeyword(name);
   const department = keyword?.department ?? 'other';
   if (!foodDepartments.has(department)) return department;
-  if (department === 'frozen' || / frozen /u.test(words)) return 'frozen';
-  if (/ (?:canned|tinned|pickled|dried|sundried|dehydrated|powdered) /u.test(words)) return 'pantry';
-  if (department === 'dairy' && / (?:long life|longlife|uht|shelf stable) /u.test(words)) return 'pantry';
+  if (frozenQualifier.test(words)) return 'frozen';
+  if (pantryQualifier.test(words)) return 'pantry';
   return department;
 }

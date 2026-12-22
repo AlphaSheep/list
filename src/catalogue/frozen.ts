@@ -17,6 +17,5 @@ export const frozen: CatalogueGroup[] = [
   ['🥟', 'frozen dumplings|frozen spring rolls|frozen gyoza|frozen samoosas|frozen samosas', 'frozen'],
   ['🥐', 'frozen puff pastry|frozen filo pastry|frozen phyllo pastry|frozen pastry sheets', 'frozen'],
   ['🧊',
-    'ice cubes|bag of ice|bagged ice|frozen food|frozen foods|frozen meal|frozen meals|frozen ready meal|' +
-    'frozen ready meals|frozen dinner|frozen dinners', 'frozen'],
+    'ice cubes|bag of ice|bagged ice|frozen food|frozen foods|frozen meal|frozen meals|frozen dinner|frozen dinners', 'frozen'],
 ];

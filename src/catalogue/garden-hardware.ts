@@ -30,15 +30,15 @@ export const gardenHardware: CatalogueGroup[] = [
   ['🔨',
     'hammer|hammers|screwdriver|screwdrivers|spanner|spanners|wrench|wrenches|pliers|drill|drills|drill bit|drill bits|' +
     'tape measure|tape measures|spirit level|spirit levels|Allen key|Allen keys|hex key|hex keys|tool kit|tool kits|' +
-    'socket set'],
+    'socket set|power tools|caulking gun'],
   ['🛠️',
     'sandpaper|sanding paper|wall filler|wood filler|Polyfilla|silicone sealant|silicon sealant|sealant|putty|grout|' +
     'tile adhesive|epoxy|cable tie|cable ties|zip tie|zip ties|superglue|super glue|contact adhesive|duct tape|' +
-    'masking tape|insulation tape|electrical tape|Q20|Q 20|WD-40|WD40|thread seal tape'],
+    'masking tape|insulation tape|electrical tape|Q20|Q 20|WD-40|WD40|thread seal tape|PTFE tape|cable clips|sanding block'],
   ['🛠️', 'filler', 'other', 'exact'],
   ['🎨',
     'paint|paints|paint primer|wall primer|varnish|enamel paint|paint roller|paint rollers|paint tray|paint trays|' +
-    'paint thinner|paint thinners|thinners|turpentine|mineral turpentine|white spirit|wood stain|spray paint'],
+    'paint thinner|paint thinners|thinners|turpentine|mineral turpentine|white spirit|wood stain|spray paint|paint scraper'],
   ['🔌',
     'plug|plugs|plug top|plug tops|multiplug|multiplugs|multi plug|multi plugs|power board|power boards|power strip|' +
     'power strips|extension cord|extension cords|extension lead|extension leads|extension socket|extension sockets|' +
@@ -50,12 +50,15 @@ export const gardenHardware: CatalogueGroup[] = [
     'button cell|button batteries'],
   ['💡',
     'light bulb|light bulbs|lightbulb|lightbulbs|light globe|light globes|LED globe|LED globes|LED bulb|LED bulbs|' +
-    'fluorescent tube'],
+    'fluorescent tube|LED strip'],
+  ['💡', 'globes', 'other', 'exact'],
+  ['🚰', 'plumbing fittings|tap washer|plunger|drain snake'],
   ['🔌',
     'USB cable|USB cables|charging cable|charging cables|phone charger|phone chargers|USB charger|USB chargers|' +
     'charger cable|charger cables|charging lead|charging leads|USB-C cable|USB-C cables|USB-C charger|USB-C chargers|' +
     'laptop charger|laptop chargers|power cable|power cables|HDMI cable|HDMI cables'],
   ['🔌', 'charger|chargers|cable|cables', 'other', 'exact'],
+  ['📻', 'walkie talkie|walkie talkies'],
   ['💾', 'USB stick|USB sticks|memory card|memory cards'],
   ['📱', 'SIM card|SIM cards'],
   ['🔦',

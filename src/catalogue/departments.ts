@@ -1,7 +1,7 @@
 export const departments = {
   butchery: 'Meat and seafood',
   bakery: 'Bakery',
-  dairy: 'Dairy and eggs',
+  dairy: 'Dairy and chilled food',
   produce: 'Fresh produce',
   cleaning: 'Laundry and cleaning',
   frozen: 'Frozen food',
